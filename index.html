@@ -240,13 +240,16 @@ async function api(action, data = {}, opt = {}) {
   loading(true);
   try {
     let res, lastErr;
-    for (let attempt = 0; attempt < 2; attempt++) {
+    // ส่งซ้ำอัตโนมัติเฉพาะคำสั่งที่อ่านข้อมูลอย่างเดียว คำสั่งที่บันทึกข้อมูลห้ามส่งซ้ำ (กันบันทึกสองรอบ)
+    const SAFE_RETRY = ['me', 'board', 'myHistory', 'overview', 'videos', 'videoDetail', 'members', 'allMembers', 'signups', 'proofs', 'adjustments', 'boardSettings', 'invite', 'inviteInfo'];
+    const tries = SAFE_RETRY.includes(action) ? 2 : 1;
+    for (let attempt = 0; attempt < tries; attempt++) {
       try {
         res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action, token: S.token, ...data }), redirect: 'follow' });
         break;
       } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 800)); }
     }
-    if (!res) throw new Error('เชื่อมต่อไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
+    if (!res) throw new Error(tries > 1 ? 'เชื่อมต่อไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่' : 'ระบบตอบกลับช้า ไม่แน่ใจว่าบันทึกแล้วหรือยัง รีเฟรชหน้าเพื่อเช็กก่อนกดซ้ำ');
     const j = await res.json();
     if (!j.ok) {
       if (j.code === 'AUTH' && !opt.noRedirect) { logoutLocal(); render(); }
@@ -627,7 +630,13 @@ document.addEventListener('submit', async (e) => {
       await api('changePassword', { oldPassword: $('pOld') ? $('pOld').value : '', newPassword: $('pNew').value }, { noRedirect: true });
       S.me.mustChange = false; store.set('me', JSON.stringify(S.me)); S.view = 'app'; toast('ตั้งรหัสผ่านใหม่แล้ว'); render();
     }
-  } catch (err) { showAuthErr(err.message); }
+  } catch (err) {
+    if (f.id === 'pwForm' && S.me && S.me.mustChange && /รหัสผ่านเดิมไม่ถูกต้อง/.test(err.message)) {
+      try { await api('logout', {}, { noRedirect: true }); } catch (_) {}
+      logoutLocal(); S.flash = 'รหัสผ่านใหม่ถูกบันทึกไปแล้ว เข้าสู่ระบบด้วยรหัสใหม่ที่เพิ่งตั้งได้เลย'; render(); return;
+    }
+    showAuthErr(err.message);
+  }
   finally { if (btn) btn.disabled = false; }
 });
 

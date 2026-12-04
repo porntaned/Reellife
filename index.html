@@ -167,7 +167,7 @@ tr.sel td{background:rgba(139,92,246,.15)}
 <script>
 'use strict';
 /* ====== ตั้งค่า ====== */
-const API_URL_DEFAULT = 'PASTE_WEB_APP_URL_HERE';
+const API_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbwmmj6Z7FoOpIrzKx8Grlg70GSzHxSDhIgw4-dgj0QFdLcpsQlbPifZacsYKQQP_Vk0kQ/exec';
 const qs = new URLSearchParams(location.search);
 const isLocal = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 const API_URL = (isLocal && qs.get('api')) || API_URL_DEFAULT;

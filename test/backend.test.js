@@ -189,6 +189,8 @@ t('resetSupporterPassword() ออกรหัสชั่วคราวให�
 
 console.log('\n[สมัคร/เข้าด้วย LINE]');
 t('ยังไม่ตั้งค่า LINE → ปฏิเสธ; ตั้งค่าแล้ว config ส่ง liffId', () => {
+  assert.strictEqual(ok(env.call('config')).liffId, '2013001621-EEHH2F9v'); // ค่าเริ่มต้นจาก setup()
+  ok(env.call('adminSaveSettings', { settings: { liffId: '', lineChannelId: '' } }, ctx.admTok));
   assert.strictEqual(bad(env.call('lineLogin', { idToken: 'tok:Uaaa:Nok' })).code, 'LINE_OFF');
   bad(env.call('adminSaveSettings', { settings: { liffId: 'abc' } }, ctx.admTok), /ไม่ถูกต้อง/);
   ok(env.call('adminSaveSettings', { settings: { liffId: '2001234567-AbCdEfGh', lineChannelId: '2001234567' } }, ctx.admTok));

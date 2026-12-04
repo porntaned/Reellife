@@ -202,6 +202,7 @@ def run_device(p, dname, opts):
             expect(page.get_by_role('heading', name='สมัครเข้า กลุ่ม 4')).to_be_visible()
         except AssertionError:
             raise AssertionError('หน้าที่เห็น: ' + page.locator('#app').inner_text()[:200].replace('\n', ' | ') + ' url=' + page.url)
+        page.get_by_text('หรือตั้งชื่อผู้ใช้และรหัสผ่านเอง').click()
         page.fill('input[name=username]', 'Newbie' + dname[:3].upper()); page.fill('input[name=p1]', '23456789'); page.fill('input[name=p2]', '23456780')
         page.get_by_role('button', name='สมัครสมาชิก').click(); toast_has('ไม่ตรงกัน')
         page.fill('input[name=p2]', '23456789')
@@ -288,7 +289,7 @@ def run_device(p, dname, opts):
         expect(page.locator('.modal img')).to_be_visible()
         page.locator('.modal').get_by_role('button', name='ปิด').click()
         page.fill('input[name=siteUrl]', 'https://porntaned.github.io/Reellife/'); page.get_by_role('button', name='บันทึกลิงก์หน้าเว็บ').click(); toast_has('บันทึกลิงก์หน้าเว็บแล้ว')
-        expect(page.locator('#main')).to_contain_text('https://porntaned.github.io/Reellife/?join=')
+        expect(page.locator('#main')).to_contain_text('https://liff.line.me/2013001621-EEHH2F9v?join=')
         page.fill('form[data-form=addGroup] input', 'กลุ่ม 9'); page.get_by_role('button', name='เพิ่มกลุ่ม').click(); toast_has('เพิ่ม กลุ่ม 9 แล้ว')
         no_hscroll('groups'); shot('12-admin-groups')
         atab('ภาพรวม'); page.locator('#main tr.click', has_text='กลุ่ม 2').first.click()

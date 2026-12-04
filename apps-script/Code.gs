@@ -48,8 +48,8 @@ const DEFAULT_SETTINGS = {
   seqUid: '0',
   lastStatsDate: '',
   archiveVersion: '1',
-  liffId: '',             // LIFF ID จาก LINE Developers (ตั้งในหน้าแอดมิน)
-  lineChannelId: '',      // Channel ID ของ LINE Login
+  liffId: '2013001621-EEHH2F9v', // LIFF ID จาก LINE Developers (แก้ได้ในหน้าแอดมิน)
+  lineChannelId: '2013001621',    // Channel ID ของ LINE Login
 };
 
 const STATUS = {

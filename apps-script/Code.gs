@@ -6,7 +6,7 @@
 
 const SPREADSHEET_ID = '1GDGH09TLaeiMGbo5GJq5rYaokP2R0-BupPWUBycBpwA';
 const TZ = 'Asia/Bangkok';
-const APP_VERSION = '2.1.0';
+const APP_VERSION = '3.0.0';
 const HASH_ITER = 1000;
 const TOKEN_DAYS = 7;
 const MAX_FAIL = 5;
@@ -20,12 +20,12 @@ const SCHEMA = {
   Groups: ['groupId', 'name', 'inviteCode', 'status', 'nextSeq', 'createdAt'],
   Members: ['uid', 'memberId', 'username', 'displayName', 'passHash', 'salt', 'role', 'status', 'groupId',
     'requestedGroupId', 'pendingGroupId', 'pendingFrom', 'mustChange', 'failCount', 'lockUntil',
-    'createdAt', 'approvedAt', 'idHistory', 'notice', 'signupGroupId', 'lineUserId'],
+    'createdAt', 'approvedAt', 'idHistory', 'notice', 'signupGroupId', 'lineUserId', 'postLockUntil', 'gateWaive'],
   Sessions: ['token', 'uid', 'createdAt', 'expiresAt', 'revoked'],
   Boards: ['date', 'boardId', 'groupId', 'boardNo', 'status', 'postUntil', 'viewUntil', 'maxClips', 'closed', 'createdAt'],
   Videos: ['date', 'videoId', 'boardId', 'groupId', 'uid', 'memberId', 'url', 'platform', 'productName',
-    'isAdmin', 'slot', 'status', 'createdAt', 'updatedAt', 'normUrl'],
-  Clicks: ['date', 'ts', 'videoId', 'uid', 'viewerGroupId', 'boardId', 'channel'],
+    'isAdmin', 'slot', 'status', 'createdAt', 'updatedAt', 'normUrl', 'boardDate'],
+  Clicks: ['date', 'ts', 'videoId', 'uid', 'viewerGroupId', 'boardId', 'channel', 'boardDate'],
   Visits: ['date', 'ts', 'uid', 'groupId'],
   Proofs: ['date', 'proofId', 'videoId', 'uid', 'text', 'score', 'status', 'ts', 'decidedBy', 'decidedAt'],
   Adjustments: ['date', 'adjId', 'videoId', 'videoDate', 'delta', 'reason', 'by', 'ts', 'status', 'cancelledBy', 'cancelledAt'],
@@ -36,12 +36,14 @@ const SCHEMA = {
 const DATED = { Boards: 1, Videos: 1, Clicks: 1, Visits: 1, Proofs: 1, Adjustments: 1, BoardLog: 1, DailyStats: 1 };
 
 const DEFAULT_SETTINGS = {
-  postUntil: '18:00',      // ลงคลิป/แก้คลิปได้ถึง (ไม่รวมนาทีนี้)
-  viewUntil: '23:59',      // กดดูได้ถึง (รวมนาทีนี้)
-  maxClips: '56',          // คลิปต่อบอร์ด รวมคลิปแอดมิน
-  adminClipsPerDay: '6',   // Supporter ลงได้ต่อวัน (สำรองช่องในทุกบอร์ด)
-  maxPostsPerDay: '2',     // สมาชิกลงได้ต่อวัน (คนละบอร์ด)
-  target: '55',            // เกณฑ์ดูขั้นต่ำ
+  postUntil: '18:00',      // เวลาตัดรอบ: ก่อนเวลานี้ลงลิงก์ของวันนี้ ตั้งแต่เวลานี้ลงลิงก์ของวันถัดไป
+  viewUntil: '23:59',      // บอร์ดของวันนี้กดดูได้ถึง (รวมนาทีนี้)
+  maxClips: '56',          // (เลิกใช้แล้ว)
+  maxMembers: '55',        // จำนวนคนสูงสุดต่อบอร์ด
+  adminClipsPerDay: '30',  // Supporter ลงได้ต่อวันของบอร์ด
+  maxPostsPerDay: '2',     // สมาชิกลงได้ต่อวัน (บอร์ดเดียวกัน)
+  lockDays: '5',           // ดูคลิปเพื่อนไม่ครบ → ล็อกการลงลิงก์กี่วัน
+  target: '55',            // (เลิกใช้แล้ว: เกณฑ์คือดูคลิปเพื่อนครบทุกคลิป)
   proofSimilarity: '0.8',
   shortNameWarn: '20',
   siteUrl: '',
@@ -53,7 +55,7 @@ const DEFAULT_SETTINGS = {
 };
 
 const STATUS = {
-  PASS: 'ผ่านเกณฑ์', UNDER: 'ดูไม่ถึงเกณฑ์', NOPOST: 'ยังไม่ลงคลิป', NOHELP: 'ลงคลิปแต่ไม่ช่วย', ABSENT: 'ไม่เข้าเลย',
+  PASS: 'ผ่านเกณฑ์', UNDER: 'ดูไม่ครบ', NOPOST: 'ยังไม่ลงคลิป', NOHELP: 'ลงคลิปแต่ไม่ช่วย', ABSENT: 'ไม่เข้าเลย', LOCKED: 'ถูกล็อก',
 };
 
 /* ------------------------------------------------------------------ */
@@ -333,6 +335,12 @@ function revokeSessions_(uid, exceptToken) {
 /* บอร์ดและคลิป                                                        */
 /* ------------------------------------------------------------------ */
 function boardsOf_(date) { return dayRows_('Boards', date).filter(b => b.status !== 'deleted'); }
+/** เวลาตัดรอบ: ก่อนเวลานี้ลงลิงก์ของวันนี้ ตั้งแต่เวลานี้ลงลิงก์ของวันถัดไป */
+function cutoff_() { return getSetting_('postUntil'); }
+/** วันที่ของบอร์ดที่เปิดรับลิงก์ตอนนี้ */
+function postDate_() { return hm_() < cutoff_() ? today_() : addDays_(today_(), 1); }
+/** วันที่ของบอร์ดของแถวคลิป/คลิก (ข้อมูลเก่าไม่มี boardDate ใช้ date) */
+function vDate_(x) { return x.boardDate || x.date; }
 function ensureBoards_(date) {
   const have = {}; boardsOf_(date).forEach(b => { if (b.boardNo === '1') have[b.groupId] = 1; });
   const add = [];
@@ -351,40 +359,92 @@ function ensureBoards_(date) {
 function newBoardObj_(date, gid, no, tpl) {
   return {
     date: date, boardId: date + '_' + gid + '_' + pad_(no, 2), groupId: gid, boardNo: String(no), status: 'open',
-    postUntil: tpl ? tpl.postUntil : getSetting_('postUntil'), viewUntil: tpl ? tpl.viewUntil : getSetting_('viewUntil'),
-    maxClips: tpl ? tpl.maxClips : getSetting_('maxClips'), closed: tpl ? tpl.closed : '', createdAt: ts_(),
+    postUntil: cutoff_(), viewUntil: tpl ? tpl.viewUntil : getSetting_('viewUntil'),
+    maxClips: tpl ? tpl.maxClips : getSetting_('maxMembers'), // คอลัมน์ maxClips = จำนวนคนสูงสุดในบอร์ด
+    closed: tpl ? tpl.closed : '', createdAt: ts_(),
   };
 }
 function boardById_(date, boardId) { return boardsOf_(date).find(b => b.boardId === boardId) || null; }
 function groupBoards_(date, gid) {
   return boardsOf_(date).filter(b => b.groupId === gid).sort((a, b) => Number(a.boardNo) - Number(b.boardNo));
 }
-function canPostBoard_(b, date) { return b && date === today_() && b.closed !== '1' && hm_() < b.postUntil; }
-function canViewBoard_(b, date) { return b && date === today_() && b.closed !== '1' && hm_() <= b.viewUntil; }
-function memberCap_(b) { return Math.max(0, Number(b.maxClips) - num_('adminClipsPerDay')); }
+function memberCap_(b) { return Number(b.maxClips) || num_('maxMembers'); }
+function canPostBoard_(b) { return !!b && b.closed !== '1' && b.date === postDate_(); }
+/** บอร์ดวันที่ d ดูได้: วันนี้ถึง viewUntil และบอร์ดพรุ่งนี้ตั้งแต่เวลาตัดรอบ */
+function canViewDate_(d, viewUntil) {
+  const t = today_(); const h = hm_();
+  if (d === t) return h <= (viewUntil || getSetting_('viewUntil'));
+  if (d === addDays_(t, 1)) return h >= cutoff_();
+  return false;
+}
+function canViewBoard_(b) { return !!b && canViewDate_(b.date, b.viewUntil); }
 
+/** คลิปของบอร์ดวันที่ date (สร้างวันก่อนหน้าหรือวันนั้น) */
 function dayVideos_(date, fresh) {
   const k = 'vids:' + date; const vk = k + ':' + ver_(k);
   if (!fresh && MEMO[vk]) return MEMO[vk];
   let v = fresh ? null : getBig_(vk);
   if (!v) {
     forget_('Videos');
-    v = rowsBetween_('Videos', date, date).map(x => { delete x._row; return x; });
+    v = rowsBetween_('Videos', addDays_(date, -1), date).filter(x => vDate_(x) === date)
+      .map(x => { delete x._row; x.boardDate = vDate_(x); return x; });
     if (!fresh) putBig_(vk, v, 600);
   }
   MEMO[vk] = v; return v;
 }
+function videoRow_(date, videoId) { return rowsBetween_('Videos', addDays_(date, -1), date).find(x => x.videoId === videoId && vDate_(x) === date) || null; }
 function videosChanged_(date) { bump_('vids:' + date); forget_('Videos'); Object.keys(MEMO).forEach(k => { if (k.indexOf('vids:') === 0) delete MEMO[k]; }); }
 function liveVideos_(date) { return dayVideos_(date).filter(v => v.status === 'active'); }
-function adminVideos_(date) { return liveVideos_(date).filter(v => v.isAdmin === '1'); }
-function homeBoardId_(date, uid) {
-  const mine = dayVideos_(date).filter(v => v.uid === uid && v.isAdmin !== '1' && v.status !== 'deleted' && v.slot === '1');
-  return mine.length ? mine[0].boardId : '';
+/** ลิงก์ของสมาชิกในวันนั้น เรียงตามเวลาที่ลง */
+function myVideos_(date, uid) {
+  return dayVideos_(date).filter(v => v.uid === uid && v.isAdmin !== '1' && v.status !== 'deleted')
+    .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
 }
-/** คลิปที่สมาชิกต้องดู = คลิป active ในบอร์ดบ้าน (ไม่นับของตัวเอง) + คลิปแอดมิน */
+function homeBoardId_(date, uid) { const m = myVideos_(date, uid); return m.length ? m[0].boardId : ''; }
+/** คลิปแอดมินที่บอร์ดของกลุ่ม gid เห็น */
+function adminFor_(date, gid) { return liveVideos_(date).filter(v => v.isAdmin === '1' && (v.groupId === '*' || v.groupId === gid)); }
+/** คลิปเพื่อนที่ต้องดูให้ครบ (ไม่รวมของตัวเองและคลิปแอดมิน) */
 function watchList_(date, uid, homeId) {
   if (!homeId) return [];
-  return liveVideos_(date).filter(v => (v.boardId === homeId || v.isAdmin === '1') && v.uid !== uid);
+  return liveVideos_(date).filter(v => v.boardId === homeId && v.isAdmin !== '1' && v.uid !== uid);
+}
+/** จำนวนคนในบอร์ด (นับคนที่มีลิงก์ในบอร์ดนั้น) */
+function boardMembers_(vids, boardId) {
+  const u = {}; vids.forEach(v => { if (v.boardId === boardId && v.isAdmin !== '1' && v.status !== 'deleted') u[v.uid] = 1; });
+  return Object.keys(u).length;
+}
+/** หาบอร์ดของกลุ่มที่ยังมีที่ว่าง ถ้าเต็มทุกบอร์ดจะเปิดบอร์ดใหม่ (เมื่อ peek=false) */
+function pickBoard_(date, gid, vids, peek) {
+  const bs = groupBoards_(date, gid);
+  if (!bs.length) return null;
+  if (bs[0].closed === '1') return null;
+  for (let i = 0; i < bs.length; i++) {
+    const free = memberCap_(bs[i]) - boardMembers_(vids, bs[i].boardId);
+    if (free > 0 && bs[i].closed !== '1') { bs[i]._free = free; return bs[i]; }
+  }
+  const last = bs[bs.length - 1];
+  const nb = newBoardObj_(date, gid, Number(last.boardNo) + 1, bs[0]);
+  if (peek) { nb._free = memberCap_(nb); return nb; }
+  appendRows_('Boards', [nb]); forget_('Boards'); bump_('boards:' + date);
+  return nb;
+}
+/** ตรวจว่าลงลิงก์ของวันที่ X ได้ไหม (ต้องดูคลิปเพื่อนในบอร์ดวันก่อนหน้าครบ / ไม่ถูกล็อก) */
+function gate_(m, X) {
+  if (m.gateWaive && m.gateWaive >= X) return { ok: true };
+  if (m.postLockUntil && m.postLockUntil >= X) {
+    return { ok: false, code: 'LOCKED', lockUntil: m.postLockUntil, msg: 'ถูกล็อกการลงลิงก์ถึงวันที่ ' + thaiDate_(m.postLockUntil) + ' เพราะดูคลิปเพื่อนไม่ครบ ลงได้อีกครั้งเป็นลิงก์ของวันที่ ' + thaiDate_(addDays_(m.postLockUntil, 1)) };
+  }
+  const prev = addDays_(X, -1);
+  const hb = homeBoardId_(prev, m.uid);
+  if (!hb) return { ok: true };
+  const seen = myClicks_(prev, m.uid);
+  const missing = watchList_(prev, m.uid, hb).filter(v => !seen[v.videoId]).length;
+  if (!missing) return { ok: true };
+  if (canViewDate_(prev)) {
+    return { ok: false, code: 'GATE', missing: missing, prev: prev, msg: 'ดูคลิปเพื่อนในบอร์ดวันที่ ' + thaiDate_(prev) + ' ให้ครบก่อน (เหลือ ' + missing + ' คลิป) จึงจะลงลิงก์ของวันที่ ' + thaiDate_(X) + ' ได้' };
+  }
+  const lu = addDays_(prev, num_('lockDays'));
+  return { ok: false, code: 'LOCKED', lockUntil: lu, msg: 'ถูกล็อกการลงลิงก์ถึงวันที่ ' + thaiDate_(lu) + ' เพราะดูคลิปบอร์ดวันที่ ' + thaiDate_(prev) + ' ไม่ครบ' };
 }
 
 /* ---------- URL ---------- */
@@ -440,7 +500,12 @@ function matchName_(given, expected) {
 /* ------------------------------------------------------------------ */
 /* คลิก                                                               */
 /* ------------------------------------------------------------------ */
-function dayClicks_(date) { return dayRows_('Clicks', date); }
+/** คลิกของบอร์ดวันที่ date (คลิกได้ตั้งแต่เย็นวันก่อนหน้า) */
+function dayClicks_(date) {
+  const k = 'clk:' + date;
+  if (!MEMO[k]) MEMO[k] = rowsBetween_('Clicks', addDays_(date, -1), date).filter(c => vDate_(c) === date);
+  return MEMO[k];
+}
 function myClicks_(date, uid) {
   const k = 'myc:' + date + ':' + uid; const c = cache_().get(k);
   if (c) { try { return JSON.parse(c); } catch (e) { /* อ่านใหม่ */ } }
@@ -456,24 +521,24 @@ function recordVisit_(m) {
 }
 
 /* ------------------------------------------------------------------ */
-/* คำนวณผลรายวัน                                                       */
+/* คำนวณผลรายวัน (ตามวันของบอร์ด)                                      */
 /* ------------------------------------------------------------------ */
 function computeDay_(date, nocache) {
   const ck = 'day:' + date + ':' + ver_('vids:' + date) + ':' + ver_('boards:' + date);
   if (!nocache) { const hit = getBig_(ck); if (hit) return hit; }
   const vids = dayVideos_(date, true);
   const live = vids.filter(v => v.status === 'active');
-  const adminLive = live.filter(v => v.isAdmin === '1');
   const clicks = dayClicks_(date);
-  const visits = dayRows_('Visits', date);
+  const cut = cutoff_(); const prev = addDays_(date, -1);
+  const visits = rowsBetween_('Visits', prev, date).filter(v => v.date === date || String(v.ts).slice(11, 16) >= cut);
   const boards = boardsOf_(date);
   const adjs = readAll_('Adjustments').filter(a => a.videoDate === date && a.status === 'active');
   const visited = {}; visits.forEach(v => { visited[v.uid] = 1; });
 
   const home = {}; const postsBy = {};
-  vids.filter(v => v.isAdmin !== '1' && v.status !== 'deleted').forEach(v => {
+  vids.filter(v => v.isAdmin !== '1' && v.status !== 'deleted').sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))).forEach(v => {
     postsBy[v.uid] = (postsBy[v.uid] || 0) + 1;
-    if (v.slot === '1') home[v.uid] = v.boardId;
+    if (!home[v.uid]) home[v.uid] = v.boardId;
   });
   const boardLive = {}; live.filter(v => v.isAdmin !== '1').forEach(v => { (boardLive[v.boardId] = boardLive[v.boardId] || []).push(v); });
 
@@ -487,37 +552,38 @@ function computeDay_(date, nocache) {
       const g = s.byGroup[c.viewerGroupId] = s.byGroup[c.viewerGroupId] || { total: 0, viewers: {} };
       g.total++; g.viewers[c.uid] = 1; if (c.channel === 'copy') s.copy++;
     }
-    const h = String(c.ts).slice(11, 13); const gk = c.viewerGroupId + '|' + h; hourly[gk] = (hourly[gk] || 0) + 1;
+    const h = c.date === date ? String(c.ts).slice(11, 13) : 'p'; const gk = c.viewerGroupId + '|' + h; hourly[gk] = (hourly[gk] || 0) + 1;
   });
   const clickCount = {}; clicks.forEach(c => { clickCount[c.uid] = (clickCount[c.uid] || 0) + 1; });
 
-  const target = num_('target');
   const mem = [];
   members_().filter(m => m.role === 'member' && m.status === 'active' && m.approvedAt && m.approvedAt.slice(0, 10) <= date)
     .forEach(m => {
       const hb = home[m.uid] || '';
-      let watch = [];
-      if (hb) watch = (boardLive[hb] || []).filter(v => v.uid !== m.uid).concat(adminLive);
+      const watch = hb ? (boardLive[hb] || []).filter(v => v.uid !== m.uid) : [];
       const seen = byUser[m.uid] || {};
-      let viewed = 0; watch.forEach(v => { if (seen[v.videoId]) viewed++; });
-      const t = Math.min(target, watch.length);
+      let viewed = 0; const miss = [];
+      watch.forEach(v => { if (seen[v.videoId]) viewed++; else miss.push(v.videoId); });
+      const t = watch.length;
       let st;
       if (hb) st = viewed >= t ? STATUS.PASS : (viewed === 0 ? STATUS.NOHELP : STATUS.UNDER);
+      else if (m.postLockUntil && m.postLockUntil >= date && !(m.gateWaive && m.gateWaive >= date)) st = STATUS.LOCKED;
       else st = (visited[m.uid] || clickCount[m.uid]) ? STATUS.NOPOST : STATUS.ABSENT;
       const b = hb ? boards.find(x => x.boardId === hb) : null;
       mem.push({
-        uid: m.uid, memberId: m.memberId, username: m.displayName || m.username, groupId: m.groupId,
-        boardId: hb, boardNo: b ? b.boardNo : '', posts: postsBy[m.uid] || 0, viewed: viewed, target: t,
-        status: st, clicksMade: clickCount[m.uid] || 0,
+        uid: m.uid, memberId: m.memberId, username: m.displayName || m.username, groupId: b ? b.groupId : m.groupId,
+        boardId: hb, boardNo: b ? b.boardNo : '', posts: postsBy[m.uid] || 0, viewed: viewed, target: t, missing: t - viewed,
+        status: st, clicksMade: clickCount[m.uid] || 0, lockUntil: m.postLockUntil || '',
       });
     });
 
   const homeMembers = {}; mem.forEach(x => { if (x.boardId) (homeMembers[x.boardId] = homeMembers[x.boardId] || []).push(x.uid); });
+  const boardGroup = {}; boards.forEach(b => { boardGroup[b.boardId] = b.groupId; });
   const adjSum = {}; adjs.forEach(a => { adjSum[a.videoId] = (adjSum[a.videoId] || 0) + Number(a.delta); });
   const vlist = vids.map(v => {
     const s = vstat[v.videoId]; const uniq = Object.keys(s.viewers).length;
     let audience;
-    if (v.isAdmin === '1') audience = mem.filter(x => x.boardId).length;
+    if (v.isAdmin === '1') audience = mem.filter(x => x.boardId && (v.groupId === '*' || boardGroup[x.boardId] === v.groupId)).length;
     else audience = (homeMembers[v.boardId] || []).filter(u => u !== v.uid).length;
     const byGroup = {}; Object.keys(s.byGroup).forEach(g => { byGroup[g] = { total: s.byGroup[g].total, unique: Object.keys(s.byGroup[g].viewers).length }; });
     return {
@@ -525,7 +591,7 @@ function computeDay_(date, nocache) {
       productName: v.productName, platform: v.platform, isAdmin: v.isAdmin === '1', status: v.status, slot: v.slot,
       url: v.url, createdAt: v.createdAt, total: s.total, unique: uniq, repeat: s.total - uniq, copy: s.copy,
       notYet: Math.max(0, audience - uniq), audience: audience, adjust: adjSum[v.videoId] || 0,
-      adjusted: s.total + (adjSum[v.videoId] || 0), byGroup: byGroup,
+      adjusted: s.total + (adjSum[v.videoId] || 0), byGroup: byGroup, boardDate: date,
     };
   });
   const res = { date: date, computedAt: ts_(), members: mem, videos: vlist, boards: boards.map(b => { const o = Object.assign({}, b); delete o._row; return o; }), hourly: hourly };
@@ -706,7 +772,7 @@ const HANDLERS = {
 
   me: (me) => {
     const d = today_();
-    return { me: publicMember_(me), today: d, todayThai: thaiDate_(d), time: hm_(), settings: publicSettings_() };
+    return { me: publicMember_(me), today: d, todayThai: thaiDate_(d), time: hm_(), postDate: postDate_(), settings: publicSettings_() };
   },
 
   changePassword: (me, b) => {
@@ -733,49 +799,59 @@ const HANDLERS = {
     return { me: publicMember_(m) };
   }),
 
-  /* ---------- สมาชิก: บอร์ดวันนี้ ---------- */
+  /* ---------- สมาชิก: บอร์ด ---------- */
   board: (me) => {
-    const date = today_();
-    ensureBoards_(date);
+    const today = today_(); const tmr = addDays_(today, 1); const X = postDate_();
+    ensureBoards_(X);
     if (me.role === 'member') recordVisit_(me);
-    const nowHm = hm_();
-    const vids = dayVideos_(date);
-    const mine = vids.filter(v => v.uid === me.uid && v.isAdmin !== '1' && v.status !== 'deleted')
-      .sort((a, b) => Number(a.slot) - Number(b.slot));
-    const homeId = homeBoardId_(date, me.uid);
-    const hb = homeId ? boardById_(date, homeId) : null;
-    const gb = groupBoards_(date, me.groupId);
-    const openB = pickBoard_(date, me.groupId, vids, true);
-    const myc = myClicks_(date, me.uid);
-    const proofs = {}; dayRows_('Proofs', date).forEach(p => { if (p.uid === me.uid) proofs[p.videoId] = p.status; });
-    const watch = watchList_(date, me.uid, homeId);
-    const clips = watch.map(v => ({
-      videoId: v.videoId, memberId: v.isAdmin === '1' ? 'Supporter' : v.memberId, productName: v.productName,
-      platform: v.platform, isAdmin: v.isAdmin === '1', clicks: myc[v.videoId] || 0, proof: proofs[v.videoId] || '',
-    })).sort((a, b) => (b.isAdmin - a.isAdmin));
-    const viewed = watch.filter(v => myc[v.videoId]).length;
-    const target = Math.min(num_('target'), watch.length);
+    const m = memberByUid_(me.uid, true) || me;
+    const proofs = {}; rowsBetween_('Proofs', addDays_(today, -1), today).forEach(p => { if (p.uid === me.uid) proofs[p.videoId] = p.status; });
+    const view = d => {
+      const hid = homeBoardId_(d, me.uid); if (!hid) return null;
+      const hb = boardById_(d, hid); if (!hb) return null;
+      const myc = myClicks_(d, me.uid);
+      const peers = watchList_(d, me.uid, hid);
+      const adm = adminFor_(d, hb.groupId);
+      const clip = v => ({ videoId: v.videoId, memberId: v.isAdmin === '1' ? 'Supporter' : v.memberId, productName: v.productName, platform: v.platform, isAdmin: v.isAdmin === '1', clicks: myc[v.videoId] || 0, proof: proofs[v.videoId] || '', date: d });
+      const viewed = peers.filter(v => myc[v.videoId]).length;
+      return {
+        date: d, dateThai: thaiDate_(d), isToday: d === today, boardId: hid, name: boardName_(hb.boardNo, d), groupName: groupName_(hb.groupId),
+        canView: canViewBoard_(hb), viewUntil: d === today ? hb.viewUntil : '23:59',
+        clips: adm.map(clip).concat(peers.map(clip)),
+        progress: { viewed: viewed, target: peers.length, missing: peers.length - viewed },
+        members: boardMembers_(dayVideos_(d), hid), cap: memberCap_(hb),
+      };
+    };
+    const boards = [view(today), hm_() >= cutoff_() ? view(tmr) : null].filter(Boolean);
+    const mine = myVideos_(X, me.uid);
+    const g = gate_(m, X);
     const maxPosts = num_('maxPostsPerDay');
-    const postsLeft = Math.max(0, maxPosts - mine.length);
-    const ref = hb || gb[0];
+    const vidsX = dayVideos_(X);
+    let target = null;
+    if (mine.length) { const hb = boardById_(X, mine[0].boardId); if (hb) target = { name: boardName_(hb.boardNo, X), free: null }; }
+    else { const ob = pickBoard_(X, me.groupId, vidsX, true); if (ob) target = { name: boardName_(ob.boardNo, X), free: ob._free }; }
+    const first = groupBoards_(X, me.groupId)[0];
+    const posts = [today, tmr].map(d => myVideos_(d, me.uid).map(v => {
+      const b = boardById_(d, v.boardId);
+      return {
+        videoId: v.videoId, date: d, dateThai: thaiDate_(d), url: v.url, productName: v.productName, platform: v.platform,
+        boardName: b ? boardName_(b.boardNo, d) : '', status: v.status,
+        canEdit: canPostBoard_(b), canEditUrl: canPostBoard_(b) && !hasClicks_(d, v.videoId),
+      };
+    })).reduce((a, b) => a.concat(b), []);
     return {
-      date: date, dateThai: thaiDate_(date), time: nowHm, me: publicMember_(me),
-      postUntil: ref ? ref.postUntil : getSetting_('postUntil'), viewUntil: ref ? ref.viewUntil : getSetting_('viewUntil'),
-      canPost: postsLeft > 0 && !!openB && canPostBoard_(gb[0], date),
-      postsLeft: postsLeft, maxPosts: maxPosts,
-      openBoard: openB ? { name: boardName_(openB.boardNo, date), free: openB._free } : null,
-      home: hb ? { boardId: hb.boardId, name: boardName_(hb.boardNo, date), canView: canViewBoard_(hb, date), closed: hb.closed === '1' } : null,
-      myPosts: mine.map(v => {
-        const b = boardById_(date, v.boardId);
-        return {
-          videoId: v.videoId, url: v.url, productName: v.productName, platform: v.platform, slot: v.slot,
-          boardName: b ? boardName_(b.boardNo, date) : '', groupName: groupName_(v.groupId), status: v.status,
-          canEdit: canPostBoard_(b, date), canEditUrl: canPostBoard_(b, date) && !hasClicks_(date, v.videoId),
-        };
+      today: today, todayThai: thaiDate_(today), time: hm_(), cutoff: cutoff_(), me: publicMember_(m),
+      post: {
+        date: X, dateThai: thaiDate_(X), maxPosts: maxPosts, count: mine.length, left: Math.max(0, maxPosts - mine.length),
+        open: !!first && first.closed !== '1', gate: g, target: target,
+        canPost: g.ok && mine.length < maxPosts && !!target && !!first && first.closed !== '1',
+      },
+      boards: boards, myPosts: posts,
+      groupBoards: groupBoards_(boards.length ? boards[0].date : X, me.groupId).map(b => {
+        const vd = dayVideos_(b.date);
+        return { name: boardName_(b.boardNo, b.date), members: boardMembers_(vd, b.boardId), cap: memberCap_(b) };
       }),
-      clips: clips, progress: { viewed: viewed, target: target, total: watch.length },
       groups: groups_().filter(g => g.status === 'active' && g.groupId !== me.groupId).map(g => ({ groupId: g.groupId, name: g.name })),
-      boardsToday: gb.map(b => ({ name: boardName_(b.boardNo, date), used: vids.filter(v => v.boardId === b.boardId && v.status !== 'deleted' && v.isAdmin !== '1').length, cap: memberCap_(b) })),
       shortNameWarn: num_('shortNameWarn'),
     };
   },
@@ -788,44 +864,47 @@ const HANDLERS = {
     if (name.length < 3) err_('กรุณาวางชื่อสินค้าจากตะกร้า Shopee');
     if (name.length > 300) err_('ชื่อสินค้ายาวเกินไป');
     return withLock_(() => {
-      const date = today_();
-      ensureBoards_(date);
-      const vids = dayVideos_(date, true);
-      const mine = vids.filter(v => v.uid === me.uid && v.isAdmin !== '1' && v.status !== 'deleted');
-      if (mine.length >= num_('maxPostsPerDay')) err_('วันนี้ลงคลิปครบ ' + num_('maxPostsPerDay') + ' คลิปแล้ว');
-      if (vids.some(v => v.normUrl === pu.norm && v.uid !== me.uid && v.status !== 'deleted')) err_('ลิงก์นี้มีคนลงไว้แล้ววันนี้');
-      let gid = me.groupId;
-      if (mine.length > 0) {
-        gid = String(b.groupId || '');
-        if (!gid || gid === me.groupId) err_('คลิปที่ 2 ต้องลงในบอร์ดของกลุ่มอื่น');
-        const g = group_(gid); if (!g || g.status !== 'active') err_('ไม่พบกลุ่มที่เลือก');
-        if (mine.some(v => v.groupId === gid)) err_('ลงคลิปในกลุ่มนี้ไปแล้ว');
+      const X = postDate_();
+      ensureBoards_(X);
+      const m = memberByUid_(me.uid, true);
+      const g = gate_(m, X);
+      if (!g.ok) err_(g.msg, g.code);
+      const vids = dayVideos_(X, true);
+      const mine = vids.filter(v => v.uid === me.uid && v.isAdmin !== '1' && v.status !== 'deleted').sort((a, c) => String(a.createdAt).localeCompare(String(c.createdAt)));
+      if (mine.length >= num_('maxPostsPerDay')) err_('ลงลิงก์ของวันที่ ' + thaiDate_(X) + ' ครบ ' + num_('maxPostsPerDay') + ' ลิงก์แล้ว');
+      if (vids.some(v => v.normUrl === pu.norm && v.status !== 'deleted')) err_(mine.some(v => v.normUrl === pu.norm) ? 'ลงลิงก์นี้ไปแล้ว' : 'ลิงก์นี้มีคนลงไว้แล้วในวันนี้');
+      const first = groupBoards_(X, m.groupId)[0];
+      if (!first || first.closed === '1') err_('แอดมินปิดรับลิงก์ชั่วคราว');
+      let board;
+      if (mine.length) {
+        board = boardById_(X, mine[0].boardId);
+        if (!canPostBoard_(board)) err_('บอร์ดของคุณปิดรับลิงก์แล้ว');
+      } else {
+        board = pickBoard_(X, m.groupId, vids, false);
+        if (!board) err_('เปิดบอร์ดใหม่ไม่ได้ ติดต่อแอดมิน');
       }
-      const first = groupBoards_(date, gid)[0];
-      if (!canPostBoard_(first, date)) err_('ปิดรับคลิปของวันนี้แล้ว (ลงได้ถึง ' + (first ? first.postUntil : getSetting_('postUntil')) + ' น.)');
-      let board = pickBoard_(date, gid, vids, false);
-      if (!board) err_('บอร์ดเต็มและเปิดบอร์ดใหม่ไม่ได้');
       const v = {
-        date: date, videoId: rid_('V'), boardId: board.boardId, groupId: gid, uid: me.uid, memberId: me.memberId,
+        date: today_(), videoId: rid_('V'), boardId: board.boardId, groupId: board.groupId, uid: me.uid, memberId: m.memberId,
         url: pu.url, platform: pu.platform, productName: name, isAdmin: '0', slot: String(mine.length + 1),
-        status: 'active', createdAt: ts_(), updatedAt: '', normUrl: pu.norm,
+        status: 'active', createdAt: ts_(), updatedAt: '', normUrl: pu.norm, boardDate: X,
       };
       appendRows_('Videos', [v]);
-      videosChanged_(date);
+      videosChanged_(X);
       const warn = normName_(name).length < num_('shortNameWarn') ? 'ชื่อสินค้าสั้นผิดปกติ อาจพิมพ์เอง ควรคัดลอกจากตะกร้า Shopee' : '';
-      return { videoId: v.videoId, boardName: boardName_(board.boardNo, date), groupName: groupName_(gid), slot: v.slot, warning: warn };
+      return { videoId: v.videoId, date: X, dateThai: thaiDate_(X), boardName: boardName_(board.boardNo, X), groupName: groupName_(board.groupId), slot: v.slot, warning: warn };
     });
   },
 
   editClip: (me, b) => withLock_(() => {
-    const date = today_();
+    const id = String(b.videoId || '');
+    const dates = isYmd_(b.date) ? [b.date] : [today_(), addDays_(today_(), 1)];
+    let date = null, row = null;
+    for (let i = 0; i < dates.length && !row; i++) { row = videoRow_(dates[i], id); if (row) date = dates[i]; }
+    if (!row || row.status === 'deleted') err_('ไม่พบคลิป');
+    if (row.uid !== me.uid && me.role !== 'admin') err_('แก้ได้เฉพาะคลิปของตัวเอง');
+    const bd = row.isAdmin === '1' ? null : boardById_(date, row.boardId);
+    if (me.role !== 'admin' && !canPostBoard_(bd)) err_('เลยเวลาแก้ไขลิงก์แล้ว');
     const vids = dayVideos_(date, true);
-    const v = vids.find(x => x.videoId === String(b.videoId || ''));
-    if (!v || v.status === 'deleted') err_('ไม่พบคลิป');
-    if (v.uid !== me.uid && me.role !== 'admin') err_('แก้ได้เฉพาะคลิปของตัวเอง');
-    const bd = v.isAdmin === '1' ? null : boardById_(date, v.boardId);
-    if (me.role !== 'admin' && !canPostBoard_(bd, date)) err_('เลยเวลาแก้ไขคลิปแล้ว');
-    const row = rowsBetween_('Videos', date, date).find(x => x.videoId === v.videoId);
     if (b.productName != null) {
       const name = String(b.productName).trim().replace(/\s+/g, ' ');
       if (name.length < 3 || name.length > 300) err_('ชื่อสินค้าไม่ถูกต้อง');
@@ -834,54 +913,56 @@ const HANDLERS = {
     if (b.url != null && String(b.url).trim()) {
       const pu = parseClipUrl_(b.url); if (!pu) err_('ลิงก์ไม่ถูกต้อง ต้องเป็นลิงก์ Facebook หรือ Instagram');
       if (pu.norm !== row.normUrl) {
-        if (me.role !== 'admin' && hasClicks_(date, v.videoId)) err_('มีคนกดดูคลิปนี้แล้ว แก้ลิงก์ไม่ได้ ติดต่อแอดมิน');
-        if (vids.some(x => x.normUrl === pu.norm && x.uid !== v.uid && x.status !== 'deleted')) err_('ลิงก์นี้มีคนลงไว้แล้ววันนี้');
+        if (me.role !== 'admin' && hasClicks_(date, row.videoId)) err_('มีคนกดดูคลิปนี้แล้ว แก้ลิงก์ไม่ได้ ติดต่อแอดมิน');
+        if (vids.some(x => x.normUrl === pu.norm && x.videoId !== row.videoId && x.status !== 'deleted')) err_('ลิงก์นี้มีคนลงไว้แล้วในวันนี้');
         row.url = pu.url; row.normUrl = pu.norm; row.platform = pu.platform;
       }
     }
     row.updatedAt = ts_(); updateObj_('Videos', row);
     videosChanged_(date);
-    if (me.role === 'admin') logBoard_(me.memberId, 'editClip', { videoId: v.videoId });
-    return { videoId: v.videoId };
+    if (me.role === 'admin') logBoard_(me.memberId, 'editClip', { videoId: row.videoId, memberId: row.memberId, date: date });
+    return { videoId: row.videoId };
   }),
 
   openClip: (me, b) => {
-    const date = today_();
     const id = String(b.videoId || '');
     const channel = b.channel === 'copy' ? 'copy' : 'open';
-    const v = dayVideos_(date).find(x => x.videoId === id);
+    const today = today_(); const dates = isYmd_(b.date) ? [b.date] : [today, addDays_(today, 1)];
+    let v = null, D = null;
+    for (let i = 0; i < dates.length && !v; i++) { v = dayVideos_(dates[i]).find(x => x.videoId === id) || null; if (v) D = dates[i]; }
     if (!v || v.status !== 'active') err_('คลิปนี้ถูกพักหรือลบแล้ว');
     if (me.role === 'admin') return { url: v.url, counted: false };
-    const homeId = homeBoardId_(date, me.uid);
-    if (!homeId) err_('ลงคลิปของคุณก่อน แล้วจึงดูบอร์ดได้');
+    const homeId = homeBoardId_(D, me.uid);
+    if (!homeId) err_('ลงลิงก์ของคุณก่อน แล้วจึงดูบอร์ดได้');
     if (v.uid === me.uid) err_('นี่คือคลิปของคุณเอง');
-    if (v.boardId !== homeId && v.isAdmin !== '1') err_('ดูได้เฉพาะคลิปในบอร์ดของคุณ');
-    const hb = boardById_(date, homeId);
-    if (!canViewBoard_(hb, date)) err_('บอร์ดปิดแล้ว');
-    appendRows_('Clicks', [{ date: date, ts: ts_(), videoId: v.videoId, uid: me.uid, viewerGroupId: me.groupId, boardId: homeId, channel: channel }]);
-    const k = 'myc:' + date + ':' + me.uid;
-    const map = myClicks_(date, me.uid); map[v.videoId] = (map[v.videoId] || 0) + 1;
+    const hb = boardById_(D, homeId);
+    if (v.boardId !== homeId && !(v.isAdmin === '1' && hb && (v.groupId === '*' || v.groupId === hb.groupId))) err_('ดูได้เฉพาะคลิปในบอร์ดของคุณ');
+    if (!canViewBoard_(hb)) err_('หมดเวลาดูคลิปของบอร์ดนี้แล้ว');
+    appendRows_('Clicks', [{ date: today, ts: ts_(), videoId: v.videoId, uid: me.uid, viewerGroupId: me.groupId, boardId: homeId, channel: channel, boardDate: D }]);
+    const k = 'myc:' + D + ':' + me.uid;
+    const map = myClicks_(D, me.uid); map[v.videoId] = (map[v.videoId] || 0) + 1;
     cache_().put(k, JSON.stringify(map), 21600);
     cache_().put('hc:' + v.videoId, '1', 21600);
-    return { url: v.url, counted: true, clicks: map[v.videoId] };
+    return { url: v.url, counted: true, clicks: map[v.videoId], date: D };
   },
 
   submitProof: (me, b) => {
-    const date = today_();
+    const today = today_();
     const id = String(b.videoId || ''); const text = String(b.text || '').trim();
     if (text.length < 3) err_('วางชื่อสินค้าที่คัดลอกจากตะกร้า');
     if (text.length > 400) err_('ข้อความยาวเกินไป');
-    const v = dayVideos_(date).find(x => x.videoId === id);
+    let v = null, D = null;
+    [today, addDays_(today, 1)].forEach(d => { if (!v) { v = dayVideos_(d).find(x => x.videoId === id) || null; if (v) D = d; } });
     if (!v || v.status !== 'active') err_('ไม่พบคลิป');
-    const homeId = homeBoardId_(date, me.uid);
-    if (!homeId || (v.boardId !== homeId && v.isAdmin !== '1') || v.uid === me.uid) err_('ส่งหลักฐานได้เฉพาะคลิปในบอร์ดของคุณ');
-    if (!myClicks_(date, me.uid)[id]) err_('กดดูคลิปก่อนส่งหลักฐาน');
+    const homeId = homeBoardId_(D, me.uid); const hb = homeId ? boardById_(D, homeId) : null;
+    if (!hb || v.uid === me.uid || (v.boardId !== homeId && !(v.isAdmin === '1' && (v.groupId === '*' || v.groupId === hb.groupId)))) err_('ส่งหลักฐานได้เฉพาะคลิปในบอร์ดของคุณ');
+    if (!myClicks_(D, me.uid)[id]) err_('กดดูคลิปก่อนส่งหลักฐาน');
     return withLock_(() => {
-      const ex = dayRows_('Proofs', date).find(p => p.uid === me.uid && p.videoId === id && p.status !== 'rejected');
+      const ex = rowsBetween_('Proofs', addDays_(today, -1), today).find(p => p.uid === me.uid && p.videoId === id && p.status !== 'rejected');
       if (ex) err_('ส่งหลักฐานคลิปนี้แล้ว (' + proofLabel_(ex.status) + ')');
       const r = matchName_(text, v.productName);
       const st = r.ok ? 'auto' : 'pending';
-      appendRows_('Proofs', [{ date: date, proofId: rid_('P'), videoId: id, uid: me.uid, text: text, score: r.score.toFixed(3), status: st, ts: ts_(), decidedBy: '', decidedAt: '' }]);
+      appendRows_('Proofs', [{ date: today, proofId: rid_('P'), videoId: id, uid: me.uid, text: text, score: r.score.toFixed(3), status: st, ts: ts_(), decidedBy: '', decidedAt: '' }]);
       return { status: st, label: proofLabel_(st) };
     });
   },
@@ -892,7 +973,8 @@ const HANDLERS = {
     const out = rows.map(r => ({ date: r.date, dateThai: thaiDate_(r.date), memberId: r.memberId, viewed: Number(r.viewed), target: Number(r.target), posts: Number(r.posts), status: r.status, groupName: groupName_(r.groupId) }));
     const live = computeDay_(d).members.find(x => x.uid === me.uid);
     if (live) out.push({ date: d, dateThai: thaiDate_(d), memberId: live.memberId, viewed: live.viewed, target: live.target, posts: live.posts, status: live.status, groupName: groupName_(live.groupId), live: true });
-    return { days: out.reverse() };
+    const m = memberByUid_(me.uid, true);
+    return { days: out.reverse(), lockUntil: m && m.postLockUntil >= d ? m.postLockUntil : '' };
   },
 
   /* ---------- แอดมิน ---------- */
@@ -910,17 +992,18 @@ const HANDLERS = {
       let clicks = 0; day.videos.forEach(v => { const bg = v.byGroup[g.groupId]; if (bg) clicks += bg.total; });
       return {
         groupId: g.groupId, name: g.name, members: ms.length, posted: ms.filter(x => Number(x.posts) > 0).length,
-        pass: cnt(STATUS.PASS), under: cnt(STATUS.UNDER), nopost: cnt(STATUS.NOPOST), nohelp: cnt(STATUS.NOHELP), absent: cnt(STATUS.ABSENT),
+        pass: cnt(STATUS.PASS), under: cnt(STATUS.UNDER), nopost: cnt(STATUS.NOPOST), nohelp: cnt(STATUS.NOHELP), absent: cnt(STATUS.ABSENT), locked: cnt(STATUS.LOCKED),
         clips: gv.length, clicks: clicks, boards: day.boards.filter(x => x.groupId === g.groupId).length,
       };
     });
     const hours = []; for (let h = 0; h < 24; h++) { const hh = pad_(h, 2); let n = 0; Object.keys(day.hourly).forEach(k => { const p = k.split('|'); if (p[1] === hh && (!gid || p[0] === gid)) n += day.hourly[k]; }); hours.push(n); }
+    let early = 0; Object.keys(day.hourly).forEach(k => { const p = k.split('|'); if (p[1] === 'p' && (!gid || p[0] === gid)) early += day.hourly[k]; });
     const pool = day.videos.filter(v => v.status === 'active' && !v.isAdmin && (!gid || v.groupId === gid));
-    const least = pool.slice().sort((a, b2) => a.unique - b2.unique).slice(0, 10).map(v => ({ videoId: v.videoId, memberId: v.memberId, productName: v.productName, unique: v.unique, audience: v.audience, board: boardLabel_(day, v.boardId) }));
+    const least = pool.slice().sort((a, b2) => a.unique - b2.unique).slice(0, 10).map(v => ({ videoId: v.videoId, memberId: v.memberId, productName: v.productName, unique: v.unique, audience: v.audience, board: boardLabel_(day, v.boardId), date: date }));
     const sel = gid ? table.find(t => t.groupId === gid) : table.reduce((acc, t) => { Object.keys(t).forEach(k => { if (typeof t[k] === 'number') acc[k] = (acc[k] || 0) + t[k]; }); return acc; }, { name: 'ทุกกลุ่ม' });
     const pend = members_().filter(m => m.status === 'pending').length;
-    const pp = dayRows_('Proofs', today_()).filter(p => p.status === 'pending').length;
-    return { date: date, dateThai: thaiDate_(date), time: hm_(), table: table, selected: sel, hourly: hours, least: least, pendingSignups: pend, pendingProofs: pp, archived: date < addDays_(today_(), -7) };
+    const pp = rowsBetween_('Proofs', addDays_(today_(), -1), today_()).filter(p => p.status === 'pending').length;
+    return { date: date, dateThai: thaiDate_(date), time: hm_(), postDate: postDate_(), postDateThai: thaiDate_(postDate_()), table: table, selected: sel, hourly: hours, earlyClicks: early, least: least, pendingSignups: pend, pendingProofs: pp, archived: date < addDays_(today_(), -3) };
   },
 
   adminBoards: (me, b) => {
@@ -928,16 +1011,16 @@ const HANDLERS = {
     const gid = String(b.groupId || '');
     const day = computeDay_(date);
     const bs = day.boards.filter(x => !gid || x.groupId === gid).sort((a, c) => (a.groupId + pad_(a.boardNo, 3)).localeCompare(c.groupId + pad_(c.boardNo, 3)));
-    const admin = day.videos.filter(v => v.isAdmin && v.status !== 'deleted');
+    const admin = day.videos.filter(v => v.isAdmin && v.status !== 'deleted' && (!gid || v.groupId === '*' || v.groupId === gid));
     return {
-      date: date, dateThai: thaiDate_(date),
+      date: date, dateThai: thaiDate_(date), postDate: postDate_(),
       boards: bs.map(bd => ({
         boardId: bd.boardId, groupId: bd.groupId, groupName: groupName_(bd.groupId), name: boardName_(bd.boardNo, date),
-        postUntil: bd.postUntil, viewUntil: bd.viewUntil, maxClips: bd.maxClips, closed: bd.closed === '1', cap: memberCap_(bd),
+        viewUntil: bd.viewUntil, maxClips: bd.maxClips, closed: bd.closed === '1', cap: memberCap_(bd),
         members: day.members.filter(m => m.boardId === bd.boardId).length,
         clips: day.videos.filter(v => v.boardId === bd.boardId && v.status !== 'deleted').map(slimVideo_),
       })),
-      adminClips: admin.map(slimVideo_),
+      adminClips: admin.map(v => Object.assign(slimVideo_(v), { scope: v.groupId === '*' ? 'ทุกกลุ่ม' : groupName_(v.groupId) })),
     };
   },
 
@@ -946,21 +1029,25 @@ const HANDLERS = {
     if (!pu) err_('ลิงก์ไม่ถูกต้อง ต้องเป็นลิงก์ Facebook หรือ Instagram');
     const name = String(b.productName || '').trim().replace(/\s+/g, ' ');
     if (name.length < 3 || name.length > 300) err_('กรุณาวางชื่อสินค้า');
+    const gid = String(b.groupId || '*') || '*';
+    if (gid !== '*' && !group_(gid)) err_('ไม่พบกลุ่ม');
+    const today = today_();
+    const date = isYmd_(b.date) ? b.date : postDate_();
+    if (date !== today && date !== addDays_(today, 1)) err_('ลงคลิปได้เฉพาะบอร์ดวันนี้หรือพรุ่งนี้');
     return withLock_(() => {
-      const date = today_();
       ensureBoards_(date);
       const vids = dayVideos_(date, true);
       const mine = vids.filter(v => v.isAdmin === '1' && v.status !== 'deleted');
       if (mine.length >= num_('adminClipsPerDay')) err_('วันนี้ลงคลิปแอดมินครบ ' + num_('adminClipsPerDay') + ' คลิปแล้ว');
-      if (vids.some(v => v.normUrl === pu.norm && v.status !== 'deleted')) err_('ลิงก์นี้ลงไว้แล้ววันนี้');
+      if (vids.some(v => v.normUrl === pu.norm && v.status !== 'deleted' && (v.isAdmin !== '1' || v.groupId === gid || gid === '*' || v.groupId === '*'))) err_('ลิงก์นี้ลงไว้แล้วในวันนั้น');
       const v = {
-        date: date, videoId: rid_('A'), boardId: '*', groupId: '*', uid: me.uid, memberId: 'Supporter', url: pu.url,
+        date: today, videoId: rid_('A'), boardId: '*', groupId: gid, uid: me.uid, memberId: 'Supporter', url: pu.url,
         platform: pu.platform, productName: name, isAdmin: '1', slot: String(mine.length + 1), status: 'active',
-        createdAt: ts_(), updatedAt: '', normUrl: pu.norm,
+        createdAt: ts_(), updatedAt: '', normUrl: pu.norm, boardDate: date,
       };
       appendRows_('Videos', [v]); videosChanged_(date);
-      logBoard_(me.memberId, 'adminPost', { videoId: v.videoId });
-      return { videoId: v.videoId, left: num_('adminClipsPerDay') - mine.length - 1 };
+      logBoard_(me.memberId, 'adminPost', { videoId: v.videoId, groupId: gid, date: date });
+      return { videoId: v.videoId, date: date, dateThai: thaiDate_(date), scope: gid === '*' ? 'ทุกกลุ่ม' : groupName_(gid), left: num_('adminClipsPerDay') - mine.length - 1 };
     });
   },
 
@@ -974,26 +1061,27 @@ const HANDLERS = {
     const per = {};
     clicks.forEach(c => { const p = per[c.uid] = per[c.uid] || { uid: c.uid, count: 0, last: '', copy: 0, groupId: c.viewerGroupId }; p.count++; p.last = c.ts; if (c.channel === 'copy') p.copy++; });
     const mm = {}; members_().forEach(m => { mm[m.uid] = m; });
+    const bg = {}; day.boards.forEach(x => { bg[x.boardId] = x.groupId; });
     let audience;
-    if (v.isAdmin) audience = day.members.filter(x => x.boardId && (!gid || x.groupId === gid));
+    if (v.isAdmin) audience = day.members.filter(x => x.boardId && (v.groupId === '*' || bg[x.boardId] === v.groupId) && (!gid || x.groupId === gid));
     else audience = day.members.filter(x => x.boardId === v.boardId && x.uid !== v.uid);
     const clickers = Object.keys(per).map(u => Object.assign(per[u], { memberId: mm[u] ? mm[u].memberId : u, username: mm[u] ? (mm[u].displayName || mm[u].username) : '' }))
       .filter(p => !gid || p.groupId === gid).sort((a, c) => c.count - a.count);
     const notYet = audience.filter(x => !per[x.uid]).map(x => ({ uid: x.uid, memberId: x.memberId, username: x.username, groupId: x.groupId }));
     const adjs = readAll_('Adjustments').filter(a => a.videoId === v.videoId).map(a => { const o = Object.assign({}, a); delete o._row; return o; });
-    const proofs = dayRows_('Proofs', date).filter(p => p.videoId === v.videoId).map(p => ({ proofId: p.proofId, memberId: mm[p.uid] ? mm[p.uid].memberId : p.uid, text: p.text, score: p.score, status: p.status, label: proofLabel_(p.status) }));
+    const proofs = rowsBetween_('Proofs', addDays_(date, -1), date).filter(p => p.videoId === v.videoId).map(p => ({ proofId: p.proofId, memberId: mm[p.uid] ? mm[p.uid].memberId : p.uid, text: p.text, score: p.score, status: p.status, label: proofLabel_(p.status) }));
     const byGroup = Object.keys(v.byGroup).map(g => ({ groupId: g, name: groupName_(g), total: v.byGroup[g].total, unique: v.byGroup[g].unique }));
-    return { video: Object.assign({}, v, { board: boardLabel_(day, v.boardId), groupName: v.isAdmin ? 'ทุกกลุ่ม' : groupName_(v.groupId) }), byGroup: byGroup, clickers: clickers, notYet: notYet, adjustments: adjs, proofs: proofs };
+    return { date: date, dateThai: thaiDate_(date), video: Object.assign({}, v, { board: boardLabel_(day, v.boardId), groupName: v.isAdmin ? (v.groupId === '*' ? 'ทุกกลุ่ม' : groupName_(v.groupId)) : groupName_(v.groupId) }), byGroup: byGroup, clickers: clickers, notYet: notYet, adjustments: adjs, proofs: proofs };
   },
 
   adminSetVideoStatus: (me, b) => withLock_(() => {
     const date = isYmd_(b.date) ? b.date : today_();
     const st = String(b.status || '');
     if (['active', 'paused', 'deleted'].indexOf(st) < 0) err_('สถานะไม่ถูกต้อง');
-    const row = rowsBetween_('Videos', date, date).find(x => x.videoId === String(b.videoId || ''));
+    const row = videoRow_(date, String(b.videoId || ''));
     if (!row) err_('ไม่พบคลิป');
     row.status = st; row.updatedAt = ts_(); updateObj_('Videos', row); videosChanged_(date);
-    logBoard_(me.memberId, 'videoStatus', { videoId: row.videoId, status: st });
+    logBoard_(me.memberId, 'videoStatus', { videoId: row.videoId, memberId: row.memberId, status: st, date: date });
     return { videoId: row.videoId, status: st };
   }),
 
@@ -1003,7 +1091,7 @@ const HANDLERS = {
     if (!delta) err_('ใส่จำนวนที่ต้องการปรับ (บวกหรือลบ)');
     if (reason.length < 3) err_('ต้องใส่เหตุผลทุกครั้ง');
     const date = isYmd_(b.date) ? b.date : today_();
-    const v = rowsBetween_('Videos', date, date).find(x => x.videoId === String(b.videoId || ''));
+    const v = videoRow_(date, String(b.videoId || ''));
     if (!v) err_('ไม่พบคลิป');
     const a = { date: today_(), adjId: rid_('J'), videoId: v.videoId, videoDate: date, delta: String(delta), reason: reason, by: me.memberId, ts: ts_(), status: 'active', cancelledBy: '', cancelledAt: '' };
     appendRows_('Adjustments', [a]); videosChanged_(date);
@@ -1031,12 +1119,12 @@ const HANDLERS = {
     if (date < today_()) {
       rows = rowsBetween_('DailyStats', date, date).map(s => ({ uid: s.uid, memberId: s.memberId, groupId: s.groupId, boardId: s.boardId, posts: Number(s.posts), viewed: Number(s.viewed), target: Number(s.target), status: s.status }));
       const mm = {}; members_().forEach(m => { mm[m.uid] = m; });
-      rows.forEach(r => { r.username = mm[r.uid] ? (mm[r.uid].displayName || mm[r.uid].username) : ''; });
+      rows.forEach(r => { r.username = mm[r.uid] ? (mm[r.uid].displayName || mm[r.uid].username) : ''; r.missing = r.target - r.viewed; });
       if (!rows.length) rows = computeDay_(date).members;
     } else rows = computeDay_(date).members;
     const day = computeDay_(date);
     rows = rows.filter(r => !gid || r.groupId === gid).map(r => Object.assign({}, r, { board: r.boardId ? boardLabel_(day, r.boardId) : '-', groupName: groupName_(r.groupId) }));
-    const order = [STATUS.ABSENT, STATUS.NOPOST, STATUS.NOHELP, STATUS.UNDER, STATUS.PASS];
+    const order = [STATUS.ABSENT, STATUS.NOPOST, STATUS.NOHELP, STATUS.UNDER, STATUS.PASS, STATUS.LOCKED];
     rows.sort((a, c) => order.indexOf(a.status) - order.indexOf(c.status) || a.memberId.localeCompare(c.memberId));
     const counts = {}; order.forEach(s => { counts[s] = rows.filter(r => r.status === s).length; });
     return { date: date, dateThai: thaiDate_(date), rows: rows, counts: counts, statuses: order };
@@ -1072,7 +1160,7 @@ const HANDLERS = {
     const from = addDays_(today_(), -2);
     const rows = rowsBetween_('Proofs', from, today_()).filter(p => status === 'all' || p.status === status).reverse().slice(0, 300);
     const mm = {}; members_().forEach(m => { mm[m.uid] = m; });
-    const vmap = {}; [from, addDays_(from, 1), today_()].forEach(d => dayVideos_(d).forEach(v => { vmap[v.videoId] = v; }));
+    const vmap = {}; [from, addDays_(from, 1), today_(), addDays_(today_(), 1)].forEach(d => dayVideos_(d).forEach(v => { vmap[v.videoId] = v; }));
     return {
       items: rows.map(p => ({
         proofId: p.proofId, date: p.date, dateThai: thaiDate_(p.date), memberId: mm[p.uid] ? mm[p.uid].memberId : p.uid, text: p.text,
@@ -1096,7 +1184,8 @@ const HANDLERS = {
     const gid = String(b.groupId || ''); const q = String(b.q || '').trim().toLowerCase();
     const st = String(b.status || '');
     const rows = members_().filter(m => m.role === 'member' && m.status !== 'rejected' && (!gid || m.groupId === gid) && (!st || m.status === st)
-      && (!q || m.username.indexOf(q) >= 0 || m.memberId.toLowerCase().indexOf(q) >= 0 || (m.idHistory || '').toLowerCase().indexOf(q) >= 0));
+      && (!q || m.username.indexOf(q) >= 0 || String(m.displayName).toLowerCase().indexOf(q) >= 0 || m.memberId.toLowerCase().indexOf(q) >= 0 || (m.idHistory || '').toLowerCase().indexOf(q) >= 0));
+    const pd = postDate_();
     return {
       items: rows.map(m => ({
         uid: m.uid, memberId: m.memberId, username: m.displayName || m.username, status: m.status, groupId: m.groupId, groupName: groupName_(m.groupId),
@@ -1104,9 +1193,19 @@ const HANDLERS = {
         pendingGroupId: m.pendingGroupId, pendingGroupName: m.pendingGroupId ? groupName_(m.pendingGroupId) : '', pendingFrom: m.pendingFrom,
         locked: !!(m.lockUntil && Number(m.lockUntil) > now_().getTime()), idHistory: m.idHistory, createdAt: m.createdAt,
         line: !!m.lineUserId, loginName: m.username,
+        postLockUntil: m.postLockUntil && m.postLockUntil >= pd && !(m.gateWaive && m.gateWaive >= pd) ? m.postLockUntil : '',
       })),
     };
   },
+
+  adminUnlockMember: (me, b) => withLock_(() => {
+    const m = memberByUid_(String(b.uid || ''), true);
+    if (!m || m.role !== 'member') err_('ไม่พบสมาชิก');
+    const pd = postDate_();
+    m.postLockUntil = ''; m.gateWaive = pd; saveMember_(m);
+    logBoard_(me.memberId, 'unlockMember', { uid: m.uid, memberId: m.memberId, from: pd });
+    return { member: publicMember_(m), postDate: pd, postDateThai: thaiDate_(pd) };
+  }),
 
   adminMoveMember: (me, b) => withLock_(() => {
     const m = memberByUid_(String(b.uid || ''), true);
@@ -1193,7 +1292,7 @@ const HANDLERS = {
 
   adminSaveSettings: (me, b) => withLock_(() => {
     const s = b.settings || {};
-    const allowed = { postUntil: isHM_, viewUntil: isHM_, maxClips: intRange_(2, 500), adminClipsPerDay: intRange_(0, 50), maxPostsPerDay: intRange_(1, 5), target: intRange_(1, 500), proofSimilarity: v => Number(v) > 0 && Number(v) <= 1, shortNameWarn: intRange_(0, 200), siteUrl: v => v === '' || /^https:\/\/\S+$/.test(v), liffId: v => v === '' || /^\d{6,12}-[A-Za-z0-9]{4,20}$/.test(v), lineChannelId: v => v === '' || /^\d{6,12}$/.test(v) };
+    const allowed = { postUntil: isHM_, viewUntil: isHM_, maxClips: intRange_(2, 500), maxMembers: intRange_(2, 500), lockDays: intRange_(0, 60), adminClipsPerDay: intRange_(0, 200), maxPostsPerDay: intRange_(1, 5), target: intRange_(1, 500), proofSimilarity: v => Number(v) > 0 && Number(v) <= 1, shortNameWarn: intRange_(0, 200), siteUrl: v => v === '' || /^https:\/\/\S+$/.test(v), liffId: v => v === '' || /^\d{6,12}-[A-Za-z0-9]{4,20}$/.test(v), lineChannelId: v => v === '' || /^\d{6,12}$/.test(v) };
     const changed = {};
     Object.keys(s).forEach(k => {
       if (!allowed[k]) return; const v = String(s[k]).trim();
@@ -1204,8 +1303,9 @@ const HANDLERS = {
     return { settings: publicSettings_(true), changed: changed };
   }),
 
+  /** ควบคุมบอร์ดที่เปิดรับลิงก์อยู่ตอนนี้: ปิดรับ/เปิดรับ/แก้จำนวนคนต่อบอร์ด */
   adminBoardControl: (me, b) => withLock_(() => {
-    const date = today_();
+    const date = postDate_();
     ensureBoards_(date);
     const op = String(b.op || '');
     const scope = b.scope === 'all' ? 'all' : 'group';
@@ -1213,26 +1313,18 @@ const HANDLERS = {
     if (scope === 'group' && !group_(gid)) err_('เลือกกลุ่มก่อน');
     forget_('Boards');
     const rows = rowsBetween_('Boards', date, date).filter(x => x.status !== 'deleted' && (scope === 'all' || x.groupId === gid));
-    if (!rows.length) err_('ไม่พบบอร์ดของวันนี้');
-    const nowHm = hm_();
+    if (!rows.length) err_('ไม่พบบอร์ดที่เปิดรับลิงก์');
     rows.forEach(r => {
       if (op === 'close') r.closed = '1';
       else if (op === 'reopen') r.closed = '';
-      else if (op === 'extend') {
-        if (nowHm < r.postUntil || r.postUntil >= r.viewUntil) r.postUntil = addMin_(r.postUntil, 60);
-        else r.viewUntil = addMin_(r.viewUntil, 60);
-        if (r.postUntil > r.viewUntil) r.viewUntil = r.postUntil;
-        if (r.closed === '1' ) r.closed = '';
-      } else if (op === 'set') {
-        if (b.postUntil != null) { if (!isHM_(b.postUntil)) err_('เวลาลงคลิปไม่ถูกต้อง'); r.postUntil = b.postUntil; }
-        if (b.viewUntil != null) { if (!isHM_(b.viewUntil)) err_('เวลากดดูไม่ถูกต้อง'); r.viewUntil = b.viewUntil; }
-        if (b.maxClips != null) { if (!intRange_(2, 500)(String(b.maxClips))) err_('เพดานไม่ถูกต้อง'); r.maxClips = String(b.maxClips); }
+      else if (op === 'set') {
+        if (b.maxMembers != null) { if (!intRange_(2, 500)(String(b.maxMembers))) err_('จำนวนคนต่อบอร์ดไม่ถูกต้อง'); r.maxClips = String(b.maxMembers); }
       } else err_('คำสั่งไม่ถูกต้อง');
       updateObj_('Boards', r);
     });
     forget_('Boards'); bump_('boards:' + date); videosChanged_(date);
-    logBoard_(me.memberId, 'board:' + op, { scope: scope, groupId: gid, postUntil: b.postUntil, viewUntil: b.viewUntil, maxClips: b.maxClips });
-    return { updated: rows.length, boards: rows.map(r => ({ boardId: r.boardId, postUntil: r.postUntil, viewUntil: r.viewUntil, maxClips: r.maxClips, closed: r.closed === '1' })) };
+    logBoard_(me.memberId, 'board:' + op, { date: date, scope: scope, groupId: gid, maxMembers: b.maxMembers });
+    return { date: date, dateThai: thaiDate_(date), updated: rows.length, boards: rows.map(r => ({ boardId: r.boardId, maxMembers: r.maxClips, closed: r.closed === '1' })) };
   }),
 
   adminDeleteBoard: (me, b) => withLock_(() => {
@@ -1244,7 +1336,7 @@ const HANDLERS = {
     const r = rowsBetween_('Boards', date, date).find(x => x.boardId === id && x.status !== 'deleted');
     if (!r) err_('ไม่พบบอร์ด');
     r.status = 'deleted'; updateObj_('Boards', r);
-    const vs = rowsBetween_('Videos', date, date).filter(v => v.boardId === id && v.status !== 'deleted');
+    const vs = rowsBetween_('Videos', addDays_(date, -1), date).filter(v => vDate_(v) === date && v.boardId === id && v.status !== 'deleted');
     vs.forEach(v => { v.status = 'deleted'; v.updatedAt = ts_(); updateObj_('Videos', v); });
     forget_('Boards'); bump_('boards:' + date); videosChanged_(date);
     logBoard_(me.memberId, 'deleteBoard', { boardId: id, clips: vs.length });
@@ -1286,29 +1378,11 @@ function boardLabel_(day, boardId) {
   return b ? groupName_(b.groupId) + ' · ' + boardName_(b.boardNo, b.date) : boardId;
 }
 function publicSettings_(all) {
-  const s = settings_(); const keys = ['postUntil', 'viewUntil', 'maxClips', 'adminClipsPerDay', 'maxPostsPerDay', 'target', 'siteUrl'];
+  const s = settings_(); const keys = ['postUntil', 'viewUntil', 'maxMembers', 'adminClipsPerDay', 'maxPostsPerDay', 'lockDays', 'siteUrl'];
   keys.push('liffId');
   if (all) keys.push('proofSimilarity', 'shortNameWarn', 'lineChannelId');
   const o = {}; keys.forEach(k => { o[k] = s[k] == null ? DEFAULT_SETTINGS[k] : s[k]; }); return o;
 }
-/** หาบอร์ดที่ยังลงได้ของกลุ่ม ถ้าเต็มทุกบอร์ดจะเปิดบอร์ดใหม่ (เมื่อ peek=false) */
-function pickBoard_(date, gid, vids, peek) {
-  const bs = groupBoards_(date, gid);
-  if (!bs.length) return null;
-  if (bs[0].closed === '1') return null;
-  for (let i = 0; i < bs.length; i++) {
-    const used = vids.filter(v => v.boardId === bs[i].boardId && v.status !== 'deleted' && v.isAdmin !== '1').length;
-    const free = memberCap_(bs[i]) - used;
-    if (free > 0 && bs[i].closed !== '1') { bs[i]._free = free; return bs[i]; }
-  }
-  const last = bs[bs.length - 1];
-  const nb = newBoardObj_(date, gid, Number(last.boardNo) + 1, bs[0]);
-  if (memberCap_(nb) <= 0) return null;
-  if (peek) { nb._free = memberCap_(nb); return nb; }
-  appendRows_('Boards', [nb]); forget_('Boards'); bump_('boards:' + date);
-  return nb;
-}
-
 /* ------------------------------------------------------------------ */
 /* งานรายวัน                                                            */
 /* ------------------------------------------------------------------ */
@@ -1320,14 +1394,21 @@ function dailyJob() {
     const today = today_();
     // 1) สรุปผลวันที่ผ่านมาลง DailyStats
     let last = getSetting_('lastStatsDate') || addDays_(today, -2);
-    if (last < addDays_(today, -9)) last = addDays_(today, -9); // ย้อนได้ไม่เกิน 8 วัน (ก่อนคลิกถูกย้ายไป archive)
+    if (last < addDays_(today, -4)) last = addDays_(today, -4); // ย้อนได้ไม่เกิน 3 วัน (ก่อนคลิกถูกย้ายไป archive)
     for (let d = addDays_(last, 1); d < today; d = addDays_(d, 1)) {
       MEMO = { ss: MEMO.ss };
       const day = computeDay_(d, true);
       const rows = day.members.map(m => ({ date: d, uid: m.uid, memberId: m.memberId, groupId: m.groupId, boardId: m.boardId, posts: String(m.posts), viewed: String(m.viewed), target: String(m.target), status: m.status, clicksMade: String(m.clicksMade), computedAt: ts_() }));
       appendRows_('DailyStats', rows);
+      // ดูคลิปเพื่อนไม่ครบ → ล็อกการลงลิงก์ lockDays วัน
+      let nlock = 0; const lu = addDays_(d, num_('lockDays'));
+      day.members.filter(x => x.status === STATUS.UNDER || x.status === STATUS.NOHELP).forEach(x => {
+        const m = memberByUid_(x.uid, true);
+        if (!m || (m.gateWaive && m.gateWaive >= addDays_(d, 1)) || num_('lockDays') <= 0) return;
+        if (!m.postLockUntil || m.postLockUntil < lu) { m.postLockUntil = lu; saveMember_(m); nlock++; }
+      });
       setSetting_('lastStatsDate', d);
-      log.push('stats ' + d + ': ' + rows.length);
+      log.push('stats ' + d + ': ' + rows.length + ' locked ' + nlock);
     }
     // 2) ย้ายกลุ่มที่ถึงกำหนด
     MEMO = { ss: MEMO.ss };
@@ -1369,7 +1450,7 @@ function applyMoves_(today) {
 }
 
 function archiveOld_(today) {
-  const plan = [['Clicks', 7], ['Visits', 7], ['Videos', 60], ['Proofs', 60], ['Boards', 60], ['DailyStats', 120], ['BoardLog', 120]];
+  const plan = [['Clicks', 3], ['Visits', 7], ['Videos', 60], ['Proofs', 60], ['Boards', 60], ['DailyStats', 120], ['BoardLog', 120]];
   const out = [];
   plan.forEach(p => {
     MEMO = { ss: MEMO.ss };

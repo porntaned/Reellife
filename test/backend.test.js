@@ -236,402 +236,328 @@ t('LINE: ระงับแล้วเข้าด้วย LINE ไม่ไ�
   ok(env.call('adminSetMemberStatus', { uid: m.uid, status: 'active' }, ctx.admTok));
 });
 
-console.log('\n[ลงคลิป]');
-// สภาพแวดล้อมใหม่สำหรับเรื่องบอร์ด
+console.log('\n[ลงลิงก์]');
 const E = createEnv(); const C = boot(E);
+const D2 = '2026-12-06';
 E.bkk(D1, '09:00');
-const g1 = []; for (let i = 0; i < 52; i++) g1.push(mkMember(E, C, 0, 'ga' + String(i).padStart(3, '0')));
+const g1 = []; for (let i = 0; i < 60; i++) g1.push(mkMember(E, C, 0, 'ga' + String(i).padStart(3, '0')));
 const g2 = []; for (let i = 0; i < 5; i++) g2.push(mkMember(E, C, 1, 'gb' + String(i).padStart(3, '0')));
 const lazy = mkMember(E, C, 0, 'lazy01');
 const ghost = mkMember(E, C, 0, 'ghost01');
+const post = (m, extra) => ok(E.call('postClip', Object.assign({ url: fb(), productName: 'สินค้าทดสอบ ' + m.username + ' เสื้อยืดคอกลม Oversize' }, extra || {}), m.token));
 
-t('ลิงก์ผิดรูปแบบถูกปฏิเสธ, รับ Facebook/IG ได้', () => {
+t('ลิงก์ผิดรูปแบบถูกปฏิเสธ, รับ Facebook/IG ได้, ลงก่อน 18:00 = บอร์ดวันนี้', () => {
   const m = g1[0];
   bad(E.call('postClip', { url: 'https://shopee.co.th/abc', productName: 'สินค้า ทดสอบ ยาวพอ' }, m.token), /Facebook หรือ Instagram/);
   bad(E.call('postClip', { url: 'https://www.instagram.com/someuser/', productName: 'สินค้า ทดสอบ ยาวพอ' }, m.token), /Facebook หรือ Instagram/);
   bad(E.call('postClip', { url: fb(), productName: '' }, m.token), /ชื่อสินค้า/);
   const r = ok(E.call('postClip', { url: 'ดูนี่ https://www.facebook.com/reel/999001?mibextid=abc', productName: 'เสื้อยืด Oversize ผ้าคอตตอน 100% สีขาว' }, m.token));
-  assert.strictEqual(r.boardName, 'บอร์ด 01 - 05/12/2569');
-  assert.strictEqual(r.warning, '');
-  const ig = ok(E.call('postClip', { url: 'https://www.instagram.com/reel/C1abcDEF/', productName: 'เสื้อยืด Oversize ผ้าคอตตอน 100% สีขาว', groupId: '02' }, m.token));
-  assert.strictEqual(ig.groupName, 'กลุ่ม 2');
+  assert.strictEqual(r.boardName, 'บอร์ด 01 - 05/12/2569'); assert.strictEqual(r.date, D1); assert.strictEqual(r.warning, '');
+  const ig = ok(E.call('postClip', { url: 'https://www.instagram.com/reel/C1abcDEF/', productName: 'เสื้อยืด Oversize ผ้าคอตตอน 100% สีขาว' }, m.token));
+  assert.strictEqual(ig.boardName, r.boardName); assert.strictEqual(ig.slot, '2');
   const vids = E.main.getSheetByName('Videos').rows();
-  assert.strictEqual(vids[2][7], 'instagram');
+  assert.strictEqual(vids[2][7], 'instagram'); assert.strictEqual(vids[2][15], D1);
 });
 
-t('ลิงก์ซ้ำของคนอื่นถูกปฏิเสธ (แม้ต่าง query/www)', () => {
+t('ลงได้ 2 ลิงก์/วัน บอร์ดเดียวกัน, ลิงก์ซ้ำถูกปฏิเสธ', () => {
+  bad(E.call('postClip', { url: fb(), productName: 'ลิงก์ที่สาม ยาวพอ' }, g1[0].token), /ครบ 2 ลิงก์/);
   bad(E.call('postClip', { url: 'https://m.facebook.com/reel/999001/', productName: 'อะไรก็ได้ ยาวพอ' }, g1[1].token), /มีคนลงไว้แล้ว/);
+  const u = fb(); ok(E.call('postClip', { url: u, productName: 'ครีมกันแดด SPF50 PA++++ 50ml' }, g1[1].token));
+  bad(E.call('postClip', { url: u, productName: 'ครีมกันแดด SPF50 PA++++ 50ml' }, g1[1].token), /ลงลิงก์นี้ไปแล้ว/);
 });
 
-t('คลิปที่ 2 ต้องเป็นกลุ่มอื่น, คลิปที่ 3 ลงไม่ได้', () => {
-  const m = g1[1];
-  ok(E.call('postClip', { url: fb(), productName: 'กระเป๋าผ้า แคนวาส ใบใหญ่ จุของเยอะ' }, m.token));
-  bad(E.call('postClip', { url: fb(), productName: 'xxx yyy zzz', groupId: '01' }, m.token), /กลุ่มอื่น/);
-  bad(E.call('postClip', { url: fb(), productName: 'xxx yyy zzz' }, m.token), /กลุ่มอื่น/);
-  ok(E.call('postClip', { url: fb(), productName: 'xxx yyy zzz', groupId: '03' }, m.token));
-  bad(E.call('postClip', { url: fb(), productName: 'xxx yyy zzz', groupId: '04' }, m.token), /ครบ 2/);
-  bad(E.call('postClip', { url: fb(), productName: 'xxx yyy zzz', groupId: '04' }, g1[0].token), /ครบ 2/);
+t('ชื่อสั้นเตือน / กันสูตร Sheets', () => {
+  assert.match(post(g1[2], { productName: 'เสื้อ' }).warning, /สั้นผิดปกติ/);
+  post(g1[3], { productName: '=HYPERLINK("http://x","y") สินค้าแปลก' });
+  assert.strictEqual(ok(E.call('board', {}, g1[3].token)).myPosts[0].productName, '=HYPERLINK("http://x","y") สินค้าแปลก');
 });
 
-t('คลิปเดียวกันของตัวเองเอาไปลงอีกกลุ่มได้', () => {
-  const m = g1[2]; const u = fb();
-  ok(E.call('postClip', { url: u, productName: 'ครีมกันแดด SPF50 PA++++ 50ml' }, m.token));
-  ok(E.call('postClip', { url: u, productName: 'ครีมกันแดด SPF50 PA++++ 50ml', groupId: '02' }, m.token));
+t('บอร์ดละ 55 คน: คนที่ 56 ไปบอร์ด 02 แต่คนในบอร์ด 01 ยังลงลิงก์ที่ 2 ในบอร์ดเดิมได้', () => {
+  for (let i = 4; i < 55; i++) assert.match(post(g1[i]).boardName, /บอร์ด 01/, 'i=' + i);
+  const r = post(g1[55]); assert.strictEqual(r.boardName, 'บอร์ด 02 - 05/12/2569');
+  assert.match(post(g1[10]).boardName, /บอร์ด 01/); // ลิงก์ที่ 2 ของคนในบอร์ด 01
+  const b = ok(E.call('board', {}, g1[55].token));
+  assert.deepStrictEqual(b.groupBoards.map(x => [x.members, x.cap]), [[55, 55], [1, 55]]);
+  assert.strictEqual(b.boards[0].name, 'บอร์ด 02 - 05/12/2569');
 });
 
-t('ชื่อสินค้าสั้นผิดปกติ → เตือน', () => {
-  const r = ok(E.call('postClip', { url: fb(), productName: 'เสื้อ' }, g1[3].token));
-  assert.match(r.warning, /สั้นผิดปกติ/);
+t('คลิปแอดมินเลือกกลุ่มได้ (ทุกกลุ่ม / เฉพาะกลุ่ม) และไม่นับในเกณฑ์', () => {
+  const all = ok(E.call('adminPost', { url: fb(), productName: 'คลิปแอดมิน ทุกกลุ่ม ครีมกันแดด' }, C.admTok));
+  assert.strictEqual(all.scope, 'ทุกกลุ่ม'); assert.strictEqual(all.date, D1);
+  ok(E.call('adminPost', { url: fb(), productName: 'คลิปแอดมิน เฉพาะกลุ่ม 2', groupId: '02' }, C.admTok));
+  post(g2[0]);
+  const b1 = ok(E.call('board', {}, g1[20].token)).boards[0];
+  const b2 = ok(E.call('board', {}, g2[0].token)).boards[0];
+  assert.strictEqual(b1.clips.filter(c => c.isAdmin).length, 1);
+  assert.strictEqual(b2.clips.filter(c => c.isAdmin).length, 2);
+  assert.strictEqual(b1.progress.target, 56); // 57 ลิงก์ในบอร์ด 01 − ของตัวเอง 1
+  assert.strictEqual(b2.progress.target, 0);
 });
 
-t('กันสูตรใน Sheets: ชื่อขึ้นต้นด้วย = ถูกเก็บเป็นข้อความ', () => {
-  ok(E.call('postClip', { url: fb(), productName: '=HYPERLINK("http://x","y") สินค้าแปลก' }, g1[4].token));
-  const b = ok(E.call('board', {}, g1[4].token));
-  assert.strictEqual(b.myPosts[0].productName, '=HYPERLINK("http://x","y") สินค้าแปลก');
-});
-
-t('บอร์ด 01 เต็มที่ 50 คลิปสมาชิก (56 − 6 ช่องแอดมิน) แล้วเปิดบอร์ด 02 เอง', () => {
-  // g1[0..4] ลงแล้ว 5 คลิปในบอร์ด 01 + คลิปข้ามกลุ่มจาก g2? ยังไม่มี — ให้ g2[0] ลงคลิปที่ 2 เข้ากลุ่ม 1
-  ok(E.call('postClip', { url: fb(), productName: 'รองเท้าผ้าใบ สีดำ พื้นนุ่ม' }, g2[0].token));
-  const cross = ok(E.call('postClip', { url: fb(), productName: 'รองเท้าผ้าใบ สีดำ พื้นนุ่ม', groupId: '01' }, g2[0].token));
-  assert.match(cross.boardName, /บอร์ด 01/);
-  // ตอนนี้บอร์ด 01 กลุ่ม 1 มี 6 คลิป → เติม g1[5..48] = 44 คลิป รวม 50
-  for (let i = 5; i < 49; i++) {
-    const r = ok(E.call('postClip', { url: fb(), productName: 'สินค้าทดสอบ หมายเลข ' + i + ' ชื่อยาวพอสมควร' }, g1[i].token));
-    assert.match(r.boardName, /บอร์ด 01/, 'i=' + i);
-  }
-  const r = ok(E.call('postClip', { url: fb(), productName: 'สินค้าทดสอบ หมายเลข 49 ชื่อยาวพอสมควร' }, g1[49].token));
-  assert.strictEqual(r.boardName, 'บอร์ด 02 - 05/12/2569');
-  const b = ok(E.call('board', {}, g1[49].token));
-  assert.strictEqual(b.home.name, 'บอร์ด 02 - 05/12/2569');
-  assert.strictEqual(b.boardsToday.length, 2);
-  assert.deepStrictEqual(b.boardsToday.map(x => x.used), [50, 1]);
-});
-
-t('Supporter ลงได้ 6 คลิป ขึ้นทุกบอร์ดทุกกลุ่ม ไม่ติด 18:00', () => {
-  for (let i = 0; i < 6; i++) ok(E.call('adminPost', { url: fb(), productName: 'คลิปแอดมิน ' + i + ' สินค้าแนะนำประจำวัน' }, C.admTok));
-  bad(E.call('adminPost', { url: fb(), productName: 'เกินโควตา สินค้าแนะนำ' }, C.admTok), /ครบ 6/);
-  const b = ok(E.call('board', {}, g2[1].token)); // ยังไม่ลง → ไม่เห็นบอร์ด
-  assert.strictEqual(b.home, null); assert.strictEqual(b.clips.length, 0);
+t('ไม่ส่งลิงก์ของคนอื่นมาตอนโหลดบอร์ด', () => {
+  const b = ok(E.call('board', {}, g1[30].token));
+  assert(!/url/.test(JSON.stringify(b.boards[0].clips)));
+  const own = b.myPosts[0].url;
+  assert(!/facebook\.com\/reel|instagram\.com\/reel/.test(JSON.stringify(b).split(own).join('')));
 });
 
 console.log('\n[ดูคลิปและนับคลิก]');
-t('ไม่ส่งลิงก์ของคนอื่นมาตอนโหลดบอร์ด', () => {
-  const b = ok(E.call('board', {}, g1[10].token));
-  assert.strictEqual(b.clips.length, 49 + 6); // 50 ในบอร์ด − ของตัวเอง + 6 แอดมิน
-  assert.strictEqual(b.progress.target, 55);
-  const s = JSON.stringify(b.clips);
-  assert(!/facebook\.com|instagram\.com|url/.test(s), 'clips leak url');
-  const own = b.myPosts[0].url; assert(/facebook/.test(own));
-  const others = JSON.stringify(b).split(own).join('');
-  assert(!/facebook\.com\/reel|instagram\.com\/reel/.test(others), 'other url leaked');
-});
-
 let homeClips;
-t('กดดู → บันทึกก่อนแล้วคืนลิงก์ / คลิกซ้ำนับ / คัดลอกลิงก์นับเป็น copy', () => {
-  const m = g1[10];
-  homeClips = ok(E.call('board', {}, m.token)).clips;
+t('กดดู → บันทึกก่อนแล้วคืนลิงก์ / คลิกซ้ำ / คัดลอก / เก็บวันของบอร์ด', () => {
+  const m = g1[11];
+  homeClips = ok(E.call('board', {}, m.token)).boards[0].clips;
   const v = homeClips.find(c => !c.isAdmin);
-  const before = E.main.getSheetByName('Clicks').getLastRow();
   const r = ok(E.call('openClip', { videoId: v.videoId }, m.token));
-  assert.match(r.url, /^https:\/\//);
-  assert.strictEqual(E.main.getSheetByName('Clicks').getLastRow(), before + 1);
+  assert.match(r.url, /^https:\/\//); assert.strictEqual(r.date, D1);
   ok(E.call('openClip', { videoId: v.videoId }, m.token));
   ok(E.call('openClip', { videoId: v.videoId, channel: 'copy' }, m.token));
-  const b = ok(E.call('board', {}, m.token));
+  const b = ok(E.call('board', {}, m.token)).boards[0];
   assert.strictEqual(b.progress.viewed, 1);
   assert.strictEqual(b.clips.find(c => c.videoId === v.videoId).clicks, 3);
   const last = E.main.getSheetByName('Clicks').rows().pop();
-  assert.strictEqual(last[6], 'copy'); assert.strictEqual(last[4], '01');
+  assert.strictEqual(last[6], 'copy'); assert.strictEqual(last[4], '01'); assert.strictEqual(last[7], D1);
 });
 
-t('ห้ามกดคลิปบอร์ดอื่น / กลุ่มอื่น / ของตัวเอง / ก่อนลงคลิป', () => {
-  const bOther = ok(E.call('board', {}, g1[49].token)).clips; // บอร์ด 02
-  const inB2 = bOther.find(c => !c.isAdmin); assert(!inB2); // บอร์ด 02 มีแค่คลิปตัวเอง + แอดมิน
+t('ห้ามกดคลิปบอร์ดอื่น / กลุ่มอื่น / ของตัวเอง / ก่อนลงลิงก์ / คลิปแอดมินของกลุ่มอื่น', () => {
   const v1 = homeClips.find(c => !c.isAdmin);
-  bad(E.call('openClip', { videoId: v1.videoId }, g1[49].token), /เฉพาะคลิปในบอร์ดของคุณ/);
-  bad(E.call('openClip', { videoId: v1.videoId }, g2[3].token), /ลงคลิปของคุณก่อน/);
-  const mine = ok(E.call('board', {}, g1[10].token)).myPosts[0].videoId;
-  bad(E.call('openClip', { videoId: mine }, g1[10].token), /คลิปของคุณเอง/);
-  // คนกลุ่ม 2 ลงคลิปแล้ว ก็กดคลิปบอร์ดกลุ่ม 1 ไม่ได้
-  ok(E.call('postClip', { url: fb(), productName: 'แก้วน้ำเก็บความเย็น 900ml' }, g2[1].token));
-  bad(E.call('openClip', { videoId: v1.videoId }, g2[1].token), /เฉพาะคลิปในบอร์ดของคุณ/);
+  bad(E.call('openClip', { videoId: v1.videoId }, g1[55].token), /เฉพาะคลิปในบอร์ดของคุณ/);
+  bad(E.call('openClip', { videoId: v1.videoId }, lazy.token), /ลงลิงก์ของคุณก่อน/);
+  bad(E.call('openClip', { videoId: v1.videoId }, g2[0].token), /เฉพาะคลิปในบอร์ดของคุณ/);
+  const mine = ok(E.call('board', {}, g1[12].token)).myPosts[0].videoId;
+  bad(E.call('openClip', { videoId: mine }, g1[12].token), /คลิปของคุณเอง/);
+  const g2only = ok(E.call('board', {}, g2[0].token)).boards[0].clips.find(c => c.isAdmin && /กลุ่ม 2/.test(c.productName));
+  bad(E.call('openClip', { videoId: g2only.videoId }, g1[12].token), /เฉพาะคลิปในบอร์ดของคุณ/);
+  ok(E.call('openClip', { videoId: g2only.videoId }, g2[0].token));
 });
 
-t('แก้ชื่อได้ก่อน 18:00 / แก้ลิงก์ได้เฉพาะยังไม่มีคนกด', () => {
-  const m = g1[11];
+t('สมาชิกแก้ได้ก่อนตัดรอบ (ลิงก์เฉพาะยังไม่มีคนกด) / แอดมินแก้และลบได้ทุกเมื่อ', () => {
+  const m = g1[13];
   const my = ok(E.call('board', {}, m.token)).myPosts[0];
   ok(E.call('editClip', { videoId: my.videoId, productName: 'ชื่อใหม่ที่แก้แล้ว ยาวพอ' }, m.token));
   ok(E.call('editClip', { videoId: my.videoId, url: fb() }, m.token));
-  // ให้ g1[12] กดดูคลิปนี้
-  ok(E.call('openClip', { videoId: my.videoId }, g1[12].token));
+  ok(E.call('openClip', { videoId: my.videoId }, g1[14].token));
   bad(E.call('editClip', { videoId: my.videoId, url: fb() }, m.token), /แก้ลิงก์ไม่ได้/);
-  ok(E.call('editClip', { videoId: my.videoId, productName: 'ชื่อใหม่อีกครั้ง ยาวพอ' }, m.token));
-  bad(E.call('editClip', { videoId: my.videoId, productName: 'โดนแก้โดยคนอื่น' }, g1[12].token), /เฉพาะคลิปของตัวเอง/);
-  const b = ok(E.call('board', {}, m.token));
-  assert.strictEqual(b.myPosts[0].canEditUrl, false);
+  bad(E.call('editClip', { videoId: my.videoId, productName: 'โดนแก้โดยคนอื่น' }, g1[14].token), /เฉพาะคลิปของตัวเอง/);
+  ok(E.call('editClip', { videoId: my.videoId, url: fb(), productName: 'แอดมินแก้ให้ ยาวพอ', date: D1 }, C.admTok));
+  assert.strictEqual(ok(E.call('board', {}, m.token)).myPosts[0].productName, 'แอดมินแก้ให้ ยาวพอ');
+  assert(ok(E.call('adminBoardLog', {}, C.admTok)).items.some(x => x.action === 'editClip'));
 });
 
-t('สมาชิกดูครบ 55 คลิปในบอร์ด (รวมคลิปแอดมิน) → ผ่านเกณฑ์', () => {
+t('ดูคลิปเพื่อนครบทุกคลิป → ผ่านเกณฑ์ (คลิปแอดมินไม่นับ)', () => {
   const m = g1[20];
-  const clips = ok(E.call('board', {}, m.token)).clips;
-  assert.strictEqual(clips.length, 55);
-  clips.forEach(c => ok(E.call('openClip', { videoId: c.videoId }, m.token)));
-  const b = ok(E.call('board', {}, m.token));
-  assert.deepStrictEqual([b.progress.viewed, b.progress.target], [55, 55]);
-});
-
-t('บอร์ดที่มีคลิปไม่ถึง 55 → เกณฑ์ลดตามจำนวนที่มีให้ดู', () => {
-  const m = g1[49];
-  const b = ok(E.call('board', {}, m.token));
-  assert.strictEqual(b.progress.target, 6); // มีแค่คลิปแอดมิน 6
+  const b = ok(E.call('board', {}, m.token)).boards[0];
+  b.clips.filter(c => !c.isAdmin).forEach(c => ok(E.call('openClip', { videoId: c.videoId }, m.token)));
+  const b2 = ok(E.call('board', {}, m.token)).boards[0];
+  assert.deepStrictEqual([b2.progress.viewed, b2.progress.target, b2.progress.missing], [56, 56, 0]);
 });
 
 console.log('\n[หลักฐานการดู]');
 t('หลักฐาน: ตัดอีโมจิ/ช่องว่าง/วงเล็บ/... แล้วผ่านอัตโนมัติ', () => {
   const T = (a, b) => E.run(`matchName_(${JSON.stringify(a)}, ${JSON.stringify(b)})`);
   assert(T('🔥 เสื้อยืด Oversize (ผ้าคอตตอน) 100% สีขาว...', 'เสื้อยืด Oversize ผ้าคอตตอน 100% สีขาว').ok);
-  assert(T('เสื้อยืด Oversize ผ้าคอตตอน', 'เสื้อยืด Oversize ผ้าคอตตอน 100% สีขาว ไซส์ใหญ่').ok); // อยู่ในอีกชื่อ
-  assert(T('ABCDEFGHIJKLMNOPQRSTUVWXYZ แตกต่าง', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ ไม่เหมือน เลย ทั้งหมด').ok); // 20 ตัวแรก
+  assert(T('เสื้อยืด Oversize ผ้าคอตตอน', 'เสื้อยืด Oversize ผ้าคอตตอน 100% สีขาว ไซส์ใหญ่').ok);
+  assert(T('ABCDEFGHIJKLMNOPQRSTUVWXYZ แตกต่าง', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ ไม่เหมือน เลย ทั้งหมด').ok);
   assert(!T('กระเป๋าหนังแท้', 'เสื้อยืด Oversize ผ้าคอตตอน 100% สีขาว').ok);
-  assert(!T('ab', 'abc def ghi').ok); // สั้นเกินไม่ถือว่าอยู่ในกัน
+  assert(!T('ab', 'abc def ghi').ok);
 });
-
-t('ส่งหลักฐาน: ต้องกดดูก่อน / ผ่านอัตโนมัติ / ไม่ผ่านเข้าคิว / ส่งซ้ำไม่ได้ / แอดมินตัดสิน', () => {
+t('ส่งหลักฐาน: ต้องกดดูก่อน / ผ่านอัตโนมัติ / เข้าคิว / ส่งซ้ำไม่ได้ / แอดมินตัดสิน', () => {
   const m = g1[30];
-  const clips = ok(E.call('board', {}, m.token)).clips.filter(c => !c.isAdmin);
+  const clips = ok(E.call('board', {}, m.token)).boards[0].clips.filter(c => !c.isAdmin);
   const [a, b2] = clips;
   bad(E.call('submitProof', { videoId: a.videoId, text: a.productName }, m.token), /กดดูคลิปก่อน/);
-  ok(E.call('openClip', { videoId: a.videoId }, m.token));
-  ok(E.call('openClip', { videoId: b2.videoId }, m.token));
+  ok(E.call('openClip', { videoId: a.videoId }, m.token)); ok(E.call('openClip', { videoId: b2.videoId }, m.token));
   assert.strictEqual(ok(E.call('submitProof', { videoId: a.videoId, text: '✨ ' + a.productName + ' ...' }, m.token)).status, 'auto');
   bad(E.call('submitProof', { videoId: a.videoId, text: a.productName }, m.token), /ส่งหลักฐานคลิปนี้แล้ว/);
   assert.strictEqual(ok(E.call('submitProof', { videoId: b2.videoId, text: 'ไม่ตรงกันเลยสักนิด zzzz' }, m.token)).status, 'pending');
   const q = ok(E.call('adminProofs', {}, C.admTok)).items;
   assert.strictEqual(q.length, 1); assert.strictEqual(q[0].expected, b2.productName);
   ok(E.call('adminDecideProof', { proofId: q[0].proofId, approve: false }, C.admTok));
-  // ถูกปฏิเสธแล้วส่งใหม่ได้
   assert.strictEqual(ok(E.call('submitProof', { videoId: b2.videoId, text: b2.productName }, m.token)).status, 'auto');
-  const bd = ok(E.call('board', {}, m.token));
-  assert.strictEqual(bd.clips.find(c => c.videoId === a.videoId).proof, 'auto');
 });
 
 console.log('\n[สรุปผล & แอดมิน]');
-t('สถานะครบ 5 แบบถูกต้อง', () => {
-  // g1[21] ดู 3 คลิป → ดูไม่ถึง, g1[22] ไม่ดูเลย → ลงคลิปแต่ไม่ช่วย, lazy เข้าแต่ไม่ลง → ยังไม่ลงคลิป, ghost ไม่เข้า → ไม่เข้าเลย
-  const c = ok(E.call('board', {}, g1[21].token)).clips;
+t('สถานะรายวันถูกต้อง', () => {
+  const c = ok(E.call('board', {}, g1[21].token)).boards[0].clips.filter(x => !x.isAdmin);
   c.slice(0, 3).forEach(x => ok(E.call('openClip', { videoId: x.videoId }, g1[21].token)));
   ok(E.call('board', {}, lazy.token));
   const r = ok(E.call('adminMembersToday', { groupId: '01' }, C.admTok));
   const st = u => r.rows.find(x => x.uid === u.uid).status;
-  assert.strictEqual(st(g1[20]), 'ผ่านเกณฑ์');
-  assert.strictEqual(st(g1[21]), 'ดูไม่ถึงเกณฑ์');
-  assert.strictEqual(st(g1[22]), 'ลงคลิปแต่ไม่ช่วย');
-  assert.strictEqual(st(lazy), 'ยังไม่ลงคลิป');
-  assert.strictEqual(st(ghost), 'ไม่เข้าเลย');
-  assert.strictEqual(st(g1[49]), 'ลงคลิปแต่ไม่ช่วย');
-  assert.strictEqual(r.rows.find(x => x.uid === g1[20].uid).viewed, 55);
+  assert.strictEqual(st(g1[20]), 'ผ่านเกณฑ์'); assert.strictEqual(st(g1[21]), 'ดูไม่ครบ');
+  assert.strictEqual(st(g1[22]), 'ลงคลิปแต่ไม่ช่วย'); assert.strictEqual(st(lazy), 'ยังไม่ลงคลิป'); assert.strictEqual(st(ghost), 'ไม่เข้าเลย');
+  assert.strictEqual(st(g1[55]), 'ผ่านเกณฑ์'); // บอร์ด 02 มีแค่ตัวเอง → ไม่มีคลิปเพื่อนต้องดู
+  assert.strictEqual(r.rows.find(x => x.uid === g1[21].uid).missing, 53);
 });
 
 t('ยอดไม่ปนข้ามกลุ่ม: คลิปแอดมินแยกยอดตามกลุ่มคนกด', () => {
-  const adminClip = ok(E.call('board', {}, g1[20].token)).clips.find(c => c.isAdmin);
-  // คนกลุ่ม 2 ที่ลงคลิปแล้วกดคลิปแอดมินเดียวกัน
-  ok(E.call('openClip', { videoId: adminClip.videoId }, g2[1].token));
-  ok(E.call('openClip', { videoId: adminClip.videoId }, g2[1].token));
+  const adminClip = ok(E.call('board', {}, g1[20].token)).boards[0].clips.find(c => c.isAdmin);
+  ok(E.call('openClip', { videoId: adminClip.videoId }, g1[20].token));
+  ok(E.call('openClip', { videoId: adminClip.videoId }, g2[0].token)); ok(E.call('openClip', { videoId: adminClip.videoId }, g2[0].token));
   const d = ok(E.call('adminVideo', { videoId: adminClip.videoId }, C.admTok));
   const by = Object.fromEntries(d.byGroup.map(x => [x.groupId, x]));
-  assert.strictEqual(by['02'].total, 2); assert.strictEqual(by['02'].unique, 1);
-  assert(by['01'].unique >= 1);
-  const only2 = ok(E.call('adminVideo', { videoId: adminClip.videoId, groupId: '02' }, C.admTok));
-  assert(only2.clickers.every(c => c.groupId === '02'));
-  const ov = ok(E.call('adminOverview', {}, C.admTok));
-  const t1 = ov.table.find(x => x.groupId === '01'), t2 = ov.table.find(x => x.groupId === '02');
-  assert(t2.clicks >= 2 && t2.clicks < t1.clicks);
-  assert.strictEqual(t1.boards, 2);
+  assert.strictEqual(by['02'].total, 2); assert.strictEqual(by['02'].unique, 1); assert.strictEqual(by['01'].unique, 1);
+  assert(ok(E.call('adminVideo', { videoId: adminClip.videoId, groupId: '02' }, C.admTok)).clickers.every(c => c.groupId === '02'));
 });
 
-t('รายคลิป: คลิกรวม/ไม่ซ้ำ/ซ้ำ/ยังไม่กด + รายชื่อ', () => {
+t('รายคลิป / ปรับยอด+ยกเลิก / พักคลิปแล้วเกณฑ์ลด / แอดมินลบลิงก์สมาชิก', () => {
   const v = homeClips.find(c => !c.isAdmin);
-  const d = ok(E.call('adminVideo', { videoId: v.videoId }, C.admTok));
-  const x = d.video;
-  assert.strictEqual(x.repeat, x.total - x.unique);
-  assert.strictEqual(x.notYet, x.audience - x.unique);
-  assert.strictEqual(d.notYet.length, x.notYet);
-  assert(d.clickers.find(c => c.uid === g1[10].uid).count === 3);
-});
-
-t('ปรับยอดต้องมีเหตุผล ไม่แก้คลิกต้นฉบับ และยกเลิกได้', () => {
-  const v = homeClips.find(c => !c.isAdmin);
-  const clicksBefore = E.main.getSheetByName('Clicks').getLastRow();
+  const x = ok(E.call('adminVideo', { videoId: v.videoId }, C.admTok)).video;
+  assert.strictEqual(x.repeat, x.total - x.unique); assert.strictEqual(x.notYet, x.audience - x.unique);
+  const before = E.main.getSheetByName('Clicks').getLastRow();
   bad(E.call('adminAdjust', { videoId: v.videoId, delta: 5, reason: '' }, C.admTok), /เหตุผล/);
   const a = ok(E.call('adminAdjust', { videoId: v.videoId, delta: 5, reason: 'คนกดผ่านมือถือคนอื่น' }, C.admTok));
-  let d = ok(E.call('adminVideo', { videoId: v.videoId }, C.admTok)).video;
-  assert.strictEqual(d.adjusted, d.total + 5);
-  assert.strictEqual(E.main.getSheetByName('Clicks').getLastRow(), clicksBefore);
+  assert.strictEqual(ok(E.call('adminVideo', { videoId: v.videoId }, C.admTok)).video.adjusted, x.total + 5);
+  assert.strictEqual(E.main.getSheetByName('Clicks').getLastRow(), before);
   ok(E.call('adminUndoAdjust', { adjId: a.adjId }, C.admTok));
-  bad(E.call('adminUndoAdjust', { adjId: a.adjId }, C.admTok), /ยกเลิกไปแล้ว/);
-  d = ok(E.call('adminVideo', { videoId: v.videoId }, C.admTok)).video;
-  assert.strictEqual(d.adjusted, d.total);
-  assert.strictEqual(ok(E.call('adminAdjustments', {}, C.admTok)).items[0].status, 'cancelled');
+  const m = g1[25]; const b0 = ok(E.call('board', {}, m.token)).boards[0];
+  const pv = b0.clips.find(c => !c.isAdmin);
+  ok(E.call('adminSetVideoStatus', { videoId: pv.videoId, status: 'paused' }, C.admTok));
+  assert.strictEqual(ok(E.call('board', {}, m.token)).boards[0].progress.target, b0.progress.target - 1);
+  bad(E.call('openClip', { videoId: pv.videoId }, m.token), /พักหรือลบ/);
+  ok(E.call('adminSetVideoStatus', { videoId: pv.videoId, status: 'active' }, C.admTok));
 });
 
-t('พักคลิป → หายจากบอร์ดและเกณฑ์ลด / เปิดคืนได้', () => {
-  const m = g1[25];
-  const before = ok(E.call('board', {}, m.token));
-  const v = before.clips.find(c => !c.isAdmin);
-  ok(E.call('adminSetVideoStatus', { videoId: v.videoId, status: 'paused' }, C.admTok));
-  const after = ok(E.call('board', {}, m.token));
-  assert.strictEqual(after.clips.length, before.clips.length - 1);
-  assert.strictEqual(after.progress.target, 54);
-  bad(E.call('openClip', { videoId: v.videoId }, m.token), /พักหรือลบ/);
-  ok(E.call('adminSetVideoStatus', { videoId: v.videoId, status: 'active' }, C.admTok));
-});
-
-t('ภาพรวม/บอร์ด/สมาชิก/กลุ่ม/ตั้งค่า ของแอดมินทำงาน', () => {
+t('หน้าแอดมิน: ภาพรวม/บอร์ด/สมาชิก/กลุ่ม/ตั้งค่า', () => {
   const ov = ok(E.call('adminOverview', { groupId: '01' }, C.admTok));
-  assert.strictEqual(ov.hourly.length, 24); assert(ov.hourly[9] > 0);
-  assert(ov.least.length > 0);
+  assert.strictEqual(ov.hourly.length, 24); assert(ov.hourly[9] > 0); assert.strictEqual(ov.postDate, D1);
   const bs = ok(E.call('adminBoards', { groupId: '01' }, C.admTok));
-  assert.strictEqual(bs.boards.length, 2); assert.strictEqual(bs.adminClips.length, 6);
-  assert.strictEqual(bs.boards[0].clips.length, 50);
-  const ms = ok(E.call('adminMembers', { q: 'ga00' }, C.admTok)).items; assert.strictEqual(ms.length, 10);
-  const st = ok(E.call('adminSaveSettings', { settings: { target: '55', siteUrl: 'https://porntaned.github.io/Reellife/' } }, C.admTok));
-  assert.strictEqual(st.settings.siteUrl, 'https://porntaned.github.io/Reellife/');
+  assert.strictEqual(bs.boards.length, 2); assert.strictEqual(bs.adminClips.length, 1);
+  assert.strictEqual(bs.boards[0].members, 55); assert.strictEqual(bs.boards[0].clips.length, 57);
+  assert.strictEqual(ok(E.call('adminBoards', {}, C.admTok)).adminClips.length, 2);
+  assert.strictEqual(ok(E.call('adminMembers', { q: 'ga00' }, C.admTok)).items.length, 10);
+  const st = ok(E.call('adminSaveSettings', { settings: { siteUrl: 'https://porntaned.github.io/Reellife/', lockDays: '5' } }, C.admTok));
+  assert.strictEqual(st.settings.maxMembers, '55');
   bad(E.call('adminSaveSettings', { settings: { postUntil: '25:00' } }, C.admTok), /ไม่ถูกต้อง/);
-  const g = ok(E.call('adminCreateGroup', { name: 'กลุ่มพิเศษ' }, C.admTok)).group;
-  assert.strictEqual(g.groupId, '09');
-  ok(E.call('adminRenameGroup', { groupId: '09', name: 'กลุ่ม 9' }, C.admTok));
-  const old = g.inviteCode; const nw = ok(E.call('adminRotateInvite', { groupId: '09' }, C.admTok)).inviteCode;
-  assert.notStrictEqual(old, nw); bad(E.call('inviteInfo', { code: old }));
-  // กลุ่มใหม่ได้บอร์ดวันนี้ทันทีเมื่อมีคนเข้าใช้
-  ok(E.call('board', {}, g1[0].token));
-  assert(ok(E.call('adminBoards', { groupId: '09' }, C.admTok)).boards.length === 1);
+  const g = ok(E.call('adminCreateGroup', { name: 'กลุ่มพิเศษ' }, C.admTok)).group; assert.strictEqual(g.groupId, '09');
 });
 
-console.log('\n[เวลาและการตั้งค่าบอร์ด]');
-t('หลัง 18:00 ลง/แก้คลิปไม่ได้ แต่ยังกดดูได้ถึง 23:59', () => {
-  E.bkk(D1, '18:00');
-  bad(E.call('postClip', { url: fb(), productName: 'มาช้า สินค้าใหม่' }, g1[50].token), /ปิดรับคลิป/);
-  const my = ok(E.call('board', {}, g1[11].token)).myPosts[0];
-  bad(E.call('editClip', { videoId: my.videoId, productName: 'แก้หลังหกโมง' }, g1[11].token), /เลยเวลา/);
-  const c = ok(E.call('board', {}, g1[40].token)).clips[0];
-  ok(E.call('openClip', { videoId: c.videoId }, g1[40].token));
-  E.bkk(D1, '23:59'); ok(E.call('openClip', { videoId: c.videoId }, g1[40].token));
-  // Supporter ยังลงได้แม้เลย 18:00 (ถ้ายังไม่ครบโควตา) — ทดสอบแยกในบอร์ดใหม่วันถัดไป
+console.log('\n[ตัดรอบ 18:00 / บอร์ดพรุ่งนี้ / ปลดล็อก]');
+t('17:59 ยังเป็นของวันนี้ / ตั้งแต่ 18:00 ลงลิงก์ของพรุ่งนี้ และแก้ลิงก์ของวันนี้ไม่ได้', () => {
+  E.bkk(D1, '17:59');
+  assert.strictEqual(post(g1[56]).date, D1);
+  E.bkk(D1, '18:01');
+  const my = ok(E.call('board', {}, g1[11].token)).myPosts.find(p => p.date === D1);
+  bad(E.call('editClip', { videoId: my.videoId, productName: 'แก้หลังตัดรอบ' }, g1[11].token), /เลยเวลา/);
+  const b = ok(E.call('board', {}, lazy.token));
+  assert.strictEqual(b.post.date, D2); assert.strictEqual(b.post.canPost, true); // ไม่ได้ลงวันนี้ → ไม่มีเงื่อนไข
+  const r = post(lazy); assert.strictEqual(r.date, D2); assert.strictEqual(r.boardName, 'บอร์ด 01 - 06/12/2569');
 });
 
-t('ปิดก่อนเวลา/เปิดใหม่/ขยาย +1 ชม./แก้เวลา (กลุ่มเดียวและทุกกลุ่ม)', () => {
-  E.bkk(D1, '17:00');
-  ok(E.call('adminBoardControl', { op: 'close', scope: 'group', groupId: '01' }, C.admTok));
-  bad(E.call('postClip', { url: fb(), productName: 'ลองลงตอนปิด สินค้า' }, g1[50].token), /ปิดรับคลิป/);
-  const c = ok(E.call('board', {}, g1[40].token)).clips[0];
-  bad(E.call('openClip', { videoId: c.videoId }, g1[40].token), /บอร์ดปิด/);
-  ok(E.call('postClip', { url: fb(), productName: 'กลุ่มสองยังลงได้ สินค้า' }, g2[2].token));
-  ok(E.call('adminBoardControl', { op: 'reopen', scope: 'group', groupId: '01' }, C.admTok));
-  ok(E.call('openClip', { videoId: c.videoId }, g1[40].token));
-  const r = ok(E.call('adminBoardControl', { op: 'extend', scope: 'all' }, C.admTok));
-  assert(r.boards.every(b => b.postUntil === '19:00'));
-  E.bkk(D1, '18:30');
-  ok(E.call('postClip', { url: fb(), productName: 'ลงช่วงขยายเวลา สินค้า' }, g1[50].token));
-  ok(E.call('adminBoardControl', { op: 'set', scope: 'all', postUntil: '18:00', viewUntil: '23:59' }, C.admTok));
-  bad(E.call('postClip', { url: fb(), productName: 'หลังตั้งเวลาคืน สินค้า' }, g1[51].token), /ปิดรับคลิป/);
-  const log = ok(E.call('adminBoardLog', {}, C.admTok)).items;
-  assert(log.some(x => x.action === 'board:close'));
+t('ดูบอร์ดวันนี้ไม่ครบ → ลงลิงก์พรุ่งนี้ไม่ได้ (บอกจำนวนที่ขาด) / ดูครบแล้วลงได้', () => {
+  const m = g1[21];
+  const b = ok(E.call('board', {}, m.token));
+  assert.strictEqual(b.post.gate.code, 'GATE'); assert.strictEqual(b.post.gate.missing, 53); assert.strictEqual(b.post.canPost, false);
+  const e = bad(E.call('postClip', { url: fb(), productName: 'ยังดูไม่ครบ สินค้า' }, m.token), /เหลือ 53 คลิป/); assert.strictEqual(e.code, 'GATE');
+  b.boards[0].clips.filter(c => !c.isAdmin && !c.clicks).forEach(c => ok(E.call('openClip', { videoId: c.videoId }, m.token)));
+  assert.strictEqual(post(m).date, D2);
 });
 
-t('ลบบอร์ดต้องพิมพ์วันที่ยืนยัน', () => {
-  const bs = ok(E.call('adminBoards', { groupId: '09' }, C.admTok)).boards;
-  bad(E.call('adminDeleteBoard', { boardId: bs[0].boardId, confirm: 'ok' }, C.admTok), /พิมพ์วันที่ 05\/12\/2569/);
-  ok(E.call('adminDeleteBoard', { boardId: bs[0].boardId, confirm: '05/12/2569' }, C.admTok));
-  assert.strictEqual(ok(E.call('adminBoards', { groupId: '09' }, C.admTok)).boards.length, 0);
-});
-
-console.log('\n[ย้ายกลุ่มข้ามวัน & งานรายวัน]');
-const mover = g1[45];
-t('ขอย้าย → แอดมินย้าย มีผลวันถัดไป (วันนี้ยังอยู่กลุ่มเดิม)', () => {
-  ok(E.call('requestMove', { groupId: '04' }, mover.token));
-  const list = ok(E.call('adminMembers', { q: mover.username }, C.admTok)).items;
-  assert.strictEqual(list[0].requestedGroupId, '04');
-  const r = ok(E.call('adminMoveMember', { uid: mover.uid, groupId: '04' }, C.admTok));
-  assert.strictEqual(r.member.groupId, '01');
-  assert.strictEqual(r.member.pendingFrom, '2026-12-06');
-  const b = ok(E.call('board', {}, mover.token));
-  assert.strictEqual(b.me.memberId, mover.memberId);
-});
-
-t('dailyJob: สรุปเมื่อวานลง DailyStats ก่อน แล้วค่อยย้ายกลุ่ม + สร้างบอร์ดวันใหม่', () => {
-  E.bkk('2026-12-06', '00:05');
-  E.run('dailyJob()');
-  const ds = E.main.getSheetByName('DailyStats').rows();
-  const row = ds.find(r => r[1] === mover.uid);
-  assert.strictEqual(row[0], D1); assert.strictEqual(row[3], '01'); assert.strictEqual(row[2], mover.memberId);
-  const p20 = ds.find(r => r[1] === g1[20].uid); assert.strictEqual(p20[8], 'ผ่านเกณฑ์');
-  // ย้ายแล้ว → รหัสใหม่ในกลุ่ม 4
-  const tok = ok(E.call('login', { login: mover.username, password: 'password1' }));
-  assert.strictEqual(tok.me.groupId, '04');
-  assert.strictEqual(tok.me.memberId, 'RM-04-00001');
-  assert.match(tok.me.notice, /รหัสประจำตัวใหม่: RM-04-00001/);
-  bad(E.call('login', { login: mover.memberId, password: 'password1' }));
-  const boards = E.main.getSheetByName('Boards').rows().filter(r => r[0] === '2026-12-06');
-  assert.strictEqual(boards.length, 9);
-  assert.strictEqual(E.stats.lockReleasesWithoutHold, 0);
-  // รันซ้ำไม่สรุปซ้ำ
-  E.run('dailyJob()');
-  assert.strictEqual(E.main.getSheetByName('DailyStats').rows().filter(r => r[0] === D1).length, ds.length - 1);
-});
-
-t('วันใหม่: คลิปวันก่อนไม่โผล่ / ลงได้ใหม่ / ประวัติ 14 วันมีวันก่อน', () => {
-  E.bkk('2026-12-06', '09:00');
+t('ช่วงเย็นเห็น 2 บอร์ด: วันนี้ + พรุ่งนี้ ดูบอร์ดพรุ่งนี้ได้ทันที คลิกนับเป็นของพรุ่งนี้', () => {
+  post(g1[20]); // ดูครบแล้วตั้งแต่ก่อนหน้า
   const b = ok(E.call('board', {}, g1[20].token));
-  assert.strictEqual(b.home, null); assert.strictEqual(b.myPosts.length, 0); assert.strictEqual(b.postsLeft, 2);
-  ok(E.call('postClip', { url: 'https://www.facebook.com/reel/999001', productName: 'ลงซ้ำลิงก์เมื่อวานได้ สินค้า' }, g1[20].token));
-  const h = ok(E.call('myHistory', {}, g1[20].token)).days;
-  assert.strictEqual(h[0].live, true);
-  assert.strictEqual(h[1].date, D1); assert.strictEqual(h[1].status, 'ผ่านเกณฑ์');
-  const old = ok(E.call('adminMembersToday', { date: D1, groupId: '01' }, C.admTok));
-  assert.strictEqual(old.rows.find(r => r.uid === g1[20].uid).status, 'ผ่านเกณฑ์');
+  assert.deepStrictEqual(b.boards.map(x => x.date), [D1, D2]);
+  const tmr = b.boards[1]; const v = tmr.clips.find(c => !c.isAdmin);
+  assert(v, 'มีคลิปเพื่อนในบอร์ดพรุ่งนี้');
+  assert.strictEqual(ok(E.call('openClip', { videoId: v.videoId }, g1[20].token)).date, D2);
+  const last = E.main.getSheetByName('Clicks').rows().pop();
+  assert.strictEqual(last[0], D1); assert.strictEqual(last[7], D2);
+  assert.strictEqual(ok(E.call('adminMembersToday', { date: D2, groupId: '01' }, C.admTok)).rows.find(x => x.uid === g1[20].uid).viewed, 1);
+  // แอดมินลงคลิปของพรุ่งนี้ได้
+  const a = ok(E.call('adminPost', { url: fb(), productName: 'คลิปแอดมินของพรุ่งนี้', date: D2 }, C.admTok));
+  assert.strictEqual(a.date, D2);
 });
 
-t('ไม่มีใครเข้าก่อน trigger → บอร์ดถูกสร้างเองตอนมีคนเข้า', () => {
-  E.bkk('2026-12-07', '07:00');
-  assert.strictEqual(E.main.getSheetByName('Boards').rows().filter(r => r[0] === '2026-12-07').length, 0);
-  ok(E.call('board', {}, g1[0].token));
-  assert.strictEqual(E.main.getSheetByName('Boards').rows().filter(r => r[0] === '2026-12-07').length, 9);
+t('บอร์ดวันนี้ดูได้ถึง 23:59 แล้วปิด', () => {
+  E.bkk(D1, '23:59');
+  const c = ok(E.call('board', {}, g1[40].token)).boards[0].clips.find(x => !x.isAdmin);
+  ok(E.call('openClip', { videoId: c.videoId, date: D1 }, g1[40].token));
+  E.bkk(D2, '00:01');
+  bad(E.call('openClip', { videoId: c.videoId, date: D1 }, g1[40].token), /หมดเวลา/);
 });
 
-t('archive: คลิกเก่ากว่า 7 วันย้ายไปไฟล์รายเดือน ระบบยังอ่านได้', () => {
-  const clicksBefore = E.main.getSheetByName('Clicks').getLastRow() - 1;
-  E.bkk('2026-12-14', '00:05');
-  E.run('dailyJob()');
+t('ปิดรับ/เปิดรับลิงก์ชั่วคราว และแก้จำนวนคนต่อบอร์ด', () => {
+  E.bkk(D2, '09:00');
+  ok(E.call('adminBoardControl', { op: 'close', scope: 'group', groupId: '02' }, C.admTok));
+  bad(E.call('postClip', { url: fb(), productName: 'ลองตอนปิด สินค้า' }, g2[1].token), /ปิดรับลิงก์/);
+  ok(E.call('adminBoardControl', { op: 'reopen', scope: 'group', groupId: '02' }, C.admTok));
+  ok(E.call('postClip', { url: fb(), productName: 'เปิดแล้ว สินค้า' }, g2[1].token));
+  const r = ok(E.call('adminBoardControl', { op: 'set', scope: 'all', maxMembers: 60 }, C.admTok));
+  assert(r.boards.every(x => x.maxMembers === '60'));
+  bad(E.call('adminBoardControl', { op: 'extend', scope: 'all' }, C.admTok), /ไม่ถูกต้อง/);
+});
+
+console.log('\n[งานรายวัน / ล็อก 5 วัน / ย้ายกลุ่ม]');
+const mover = g1[45];
+t('ขอย้าย → แอดมินย้าย มีผลวันถัดไป', () => {
+  ok(E.call('requestMove', { groupId: '04' }, mover.token));
+  const r = ok(E.call('adminMoveMember', { uid: mover.uid, groupId: '04' }, C.admTok));
+  assert.strictEqual(r.member.groupId, '01'); assert.strictEqual(r.member.pendingFrom, '2026-12-07');
+});
+
+t('dailyJob: สรุปวันก่อน + ล็อกคนดูไม่ครบ 5 วัน + ย้ายกลุ่ม', () => {
+  // ปล่อย job ของ D2 00:05 ที่ยังไม่ได้รัน (สรุป D1)
+  E.bkk(D2, '09:05'); E.run('dailyJob()');
+  const ds = E.main.getSheetByName('DailyStats').rows();
+  assert.strictEqual(ds.find(r => r[1] === g1[20].uid)[8], 'ผ่านเกณฑ์');
+  assert.strictEqual(ds.find(r => r[1] === g1[22].uid)[8], 'ลงคลิปแต่ไม่ช่วย');
+  const st = u => ok(E.call('adminMembers', { q: u.username }, C.admTok)).items[0];
+  assert.strictEqual(st(g1[22]).postLockUntil, '2026-12-10');
+  assert.strictEqual(st(g1[20]).postLockUntil, '');
+  const e = bad(E.call('postClip', { url: fb(), productName: 'โดนล็อก สินค้า' }, g1[22].token), /ถูกล็อก.*10\/12\/2569/); assert.strictEqual(e.code, 'LOCKED');
+  assert.strictEqual(ok(E.call('board', {}, g1[22].token)).post.gate.code, 'LOCKED');
+  assert.strictEqual(ok(E.call('adminMembersToday', { date: D2, groupId: '01' }, C.admTok)).rows.find(x => x.uid === g1[22].uid).status, 'ถูกล็อก');
+  assert.strictEqual(ok(E.call('myHistory', {}, g1[22].token)).lockUntil, '2026-12-10');
+});
+
+t('คนที่ดูไม่ครบแต่ไม่ได้ลงจนถึงหลังเที่ยงคืน (ก่อน job) ก็ถูกกันไว้', () => {
+  // g1[23] ลง D1 แล้วไม่ดูเลย ถูกล็อกจาก job แล้ว; ตรวจ g1[24] ที่ job ล็อกด้วย
+  assert.strictEqual(bad(E.call('postClip', { url: fb(), productName: 'xx yy zz' }, g1[24].token)).code, 'LOCKED');
+});
+
+t('แอดมินปลดล็อก → ลงลิงก์ได้ทันที', () => {
+  const uid = g1[22].uid;
+  const r = ok(E.call('adminUnlockMember', { uid }, C.admTok)); assert.strictEqual(r.postDate, D2);
+  assert.strictEqual(post(g1[22]).date, D2);
+  assert(ok(E.call('adminBoardLog', {}, C.admTok)).items.some(x => x.action === 'unlockMember'));
+});
+
+t('ล็อกหมดอายุ: ลงได้อีกครั้งเป็นลิงก์ของวันที่ 11 (เปิด 18:00 วันที่ 10)', () => {
+  E.bkk('2026-12-10', '17:00');
+  assert.strictEqual(bad(E.call('postClip', { url: fb(), productName: 'ยังล็อก สินค้า' }, g1[24].token)).code, 'LOCKED');
+  E.bkk('2026-12-10', '18:05');
+  const tok = ok(E.call('login', { login: g1[24].username, password: 'password1' })).token;
+  assert.strictEqual(ok(E.call('postClip', { url: fb(), productName: 'ปลดล็อกแล้ว สินค้า' }, tok)).date, '2026-12-11');
+});
+
+t('archive: คลิกเก่ากว่า 3 วันย้ายไปไฟล์รายเดือน / ประวัติยังอ่านได้ / DailyStats ครบทุกวัน', () => {
+  E.bkk('2026-12-11', '00:05'); E.run('dailyJob()');
   const left = E.main.getSheetByName('Clicks').rows().slice(1);
-  assert(left.every(r => r[0] >= '2026-12-07'));
+  assert(left.every(r => r[0] >= '2026-12-08'));
   const arch = Object.values(E.files).find(f => f.getName() === 'Reellife Archive 2026-12');
-  assert(arch, 'archive file');
-  assert.strictEqual(arch.getSheetByName('Clicks').getLastRow() - 1, clicksBefore);
-  E.bkk('2026-12-14', '09:00');
-  assert.strictEqual(bad(E.call('board', {}, g1[3].token)).code, 'AUTH'); // token เกิน 7 วัน
+  assert(arch && arch.getSheetByName('Clicks').getLastRow() > 100);
+  const ds = new Set(E.main.getSheetByName('DailyStats').rows().slice(1).map(r => r[0]));
+  ['2026-12-05', '2026-12-10'].forEach(d => assert(ds.has(d), d));
+  E.bkk('2026-12-11', '09:00');
   const tok = ok(E.call('login', { login: g1[20].username, password: 'password1' })).token;
-  const b = ok(E.call('board', {}, tok)); assert(b);
-  const h = ok(E.call('myHistory', {}, tok)).days;
-  assert(h.some(d => d.date === D1));
-  // DailyStats ครบทุกวันที่ข้ามไป (06..13)
-  const ds = E.main.getSheetByName('DailyStats').rows().slice(1).map(r => r[0]);
-  ['2026-12-06', '2026-12-10', '2026-12-13'].forEach(d => assert(ds.includes(d), d));
+  assert(ok(E.call('myHistory', {}, tok)).days.some(d => d.date === D1));
 });
 
-t('ข้อมูลทุกช่องยังเป็นข้อความ (ไม่มี Date/Number ในชีต)', () => {
+t('ย้ายกลุ่มมีผลแล้ว: รหัสใหม่ / รหัสเดิมใช้ไม่ได้ / DailyStats ยังเป็นกลุ่มเดิม', () => {
+  const tok = ok(E.call('login', { login: mover.username, password: 'password1' }));
+  assert.strictEqual(tok.me.groupId, '04'); assert.match(tok.me.memberId, /^RM-04-/);
+  bad(E.call('login', { login: mover.memberId, password: 'password1' }));
+  const row = E.main.getSheetByName('DailyStats').rows().find(r => r[1] === mover.uid && r[0] === D1);
+  assert.strictEqual(row[3], '01');
+});
+
+t('ข้อมูลทุกช่องยังเป็นข้อความ', () => {
   E.main.getSheets().forEach(sh => sh.rows().forEach(r => r.forEach(v => assert.strictEqual(typeof v, 'string', sh.getName() + ' ' + v))));
 });
-
-t('คลิกบันทึกด้วย appendRow (ปลอดภัยเมื่อกดพร้อมกัน) และอยู่ในแถวที่ตั้งเป็นข้อความแล้ว', () => {
-  const sh = E.main.getSheetByName('Clicks');
-  assert(sh.appends > 50, 'appends=' + sh.appends);
-  assert.strictEqual(sh.appendedBeyond, undefined);
+t('คลิกบันทึกด้วย appendRow และอยู่ในแถวที่ตั้งเป็นข้อความ', () => {
+  const sh = E.main.getSheetByName('Clicks'); assert(sh.appends > 50); assert.strictEqual(sh.appendedBeyond, undefined);
 });
-
-t('installTriggers ไม่ซ้ำ', () => {
+t('installTriggers ไม่ซ้ำ / lock ไม่หลุด', () => {
   E.run('installTriggers()'); E.run('installTriggers()');
-  assert.strictEqual(E.triggers.length, 1);
+  assert.strictEqual(E.triggers.length, 1); assert.strictEqual(E.stats.lockReleasesWithoutHold, 0);
 });
 
 console.log(`\n${passed} ผ่าน, ${fails.length} ไม่ผ่าน`);

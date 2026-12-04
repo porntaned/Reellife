@@ -187,6 +187,53 @@ t('resetSupporterPassword() ออกรหัสชั่วคราวให�
   ok(e4.call('login', { login: 'Supporter', password: tmp }));
 });
 
+console.log('\n[สมัคร/เข้าด้วย LINE]');
+t('ยังไม่ตั้งค่า LINE → ปฏิเสธ; ตั้งค่าแล้ว config ส่ง liffId', () => {
+  assert.strictEqual(bad(env.call('lineLogin', { idToken: 'tok:Uaaa:Nok' })).code, 'LINE_OFF');
+  bad(env.call('adminSaveSettings', { settings: { liffId: 'abc' } }, ctx.admTok), /ไม่ถูกต้อง/);
+  ok(env.call('adminSaveSettings', { settings: { liffId: '2001234567-AbCdEfGh', lineChannelId: '2001234567' } }, ctx.admTok));
+  assert.strictEqual(ok(env.call('config')).liffId, '2001234567-AbCdEfGh');
+});
+let lineTok;
+t('สมัครด้วย LINE: ต้องมีโค้ดเชิญ, ได้ RM ทันที, ชื่อ = ชื่อ LINE, รออนุมัติ', () => {
+  assert.strictEqual(bad(env.call('lineLogin', { idToken: 'tok:U1234567890abcdef1234567890abcdef:น้องมะลิ' })).code, 'NEED_INVITE');
+  const r = ok(env.call('lineLogin', { idToken: 'tok:U1234567890abcdef1234567890abcdef:น้องมะลิ 🌸', code: ctx.groups[1].inviteCode }));
+  assert.strictEqual(r.created, true); assert.match(r.memberId, /^RM-02-\d{5}$/);
+  assert.strictEqual(r.me.username, 'น้องมะลิ 🌸'); assert.strictEqual(r.me.status, 'pending');
+  assert.strictEqual(r.me.hasPassword, false); assert.strictEqual(r.me.lineLinked, true);
+  lineTok = r.token;
+  // เข้าซ้ำด้วย LINE เดิม → บัญชีเดิม ไม่สร้างใหม่ (แม้ส่งโค้ดกลุ่มอื่น)
+  const r2 = ok(env.call('lineLogin', { idToken: 'tok:U1234567890abcdef1234567890abcdef:น้องมะลิ', code: ctx.groups[0].inviteCode }));
+  assert.strictEqual(r2.created, false); assert.strictEqual(r2.me.memberId, r.memberId);
+});
+t('LINE: token หมดอายุ/ปลอม/ช่องทางไม่ตรง ถูกปฏิเสธ', () => {
+  assert.strictEqual(bad(env.call('lineLogin', { idToken: 'expired', code: ctx.groups[0].inviteCode })).code, 'LINE_EXPIRED');
+  assert.strictEqual(bad(env.call('lineLogin', { idToken: 'forged', code: ctx.groups[0].inviteCode })).code, 'LINE_FAIL');
+  assert.strictEqual(bad(env.call('lineLogin', { idToken: 'tok:Uzzz:X:9999999999', code: ctx.groups[0].inviteCode })).code, 'LINE_FAIL');
+});
+t('LINE: อนุมัติแล้วใช้งานได้ / ตั้งรหัสสำรองได้โดยไม่ต้องรู้รหัสเดิม / ล็อกอินด้วย RM+รหัสสำรอง', () => {
+  const uid = ok(env.call('me', {}, lineTok)).me.uid;
+  ok(env.call('adminDecideSignup', { uid, approve: true }, ctx.admTok));
+  ok(env.call('board', {}, lineTok));
+  const me = ok(env.call('changePassword', { newPassword: 'backup123' }, lineTok)).me;
+  assert.strictEqual(me.hasPassword, true);
+  ok(env.call('login', { login: me.memberId, password: 'backup123' }));
+  ok(env.call('login', { login: me.loginName, password: 'backup123' }));
+  // มีรหัสแล้ว → เปลี่ยนครั้งต่อไปต้องใส่รหัสเดิม
+  bad(env.call('changePassword', { newPassword: 'another12' }, lineTok), /รหัสผ่านเดิม/);
+});
+t('LINE: ระงับแล้วเข้าด้วย LINE ไม่ได้ / ผูก LINE กับบัญชีรหัสผ่านเดิม / ห้ามผูกซ้ำ', () => {
+  const m = mkMember(env, ctx, 0, 'linkme1');
+  ok(env.call('linkLine', { idToken: 'tok:Ulinkme0000000000000000000000001:Link Me' }, m.token));
+  const r = ok(env.call('lineLogin', { idToken: 'tok:Ulinkme0000000000000000000000001:Link Me' }));
+  assert.strictEqual(r.me.memberId, m.memberId);
+  const m2 = mkMember(env, ctx, 0, 'linkme2');
+  bad(env.call('linkLine', { idToken: 'tok:Ulinkme0000000000000000000000001:Link Me' }, m2.token), /ผูกกับรหัส/);
+  ok(env.call('adminSetMemberStatus', { uid: m.uid, status: 'suspended' }, ctx.admTok));
+  bad(env.call('lineLogin', { idToken: 'tok:Ulinkme0000000000000000000000001:Link Me' }), /ระงับ/);
+  ok(env.call('adminSetMemberStatus', { uid: m.uid, status: 'active' }, ctx.admTok));
+});
+
 console.log('\n[ลงคลิป]');
 // สภาพแวดล้อมใหม่สำหรับเรื่องบอร์ด
 const E = createEnv(); const C = boot(E);

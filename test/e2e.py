@@ -14,6 +14,21 @@ DEVICES = [
                         user_agent='Mozilla/5.0 (Linux; Android 13; SM-A135F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36')),
 ]
 passed, fails = 0, []
+# LIFF SDK จำลอง: เก็บสถานะใน localStorage, login() พาไปหน้า redirectUri พร้อม code/state เหมือนของจริง
+FAKE_LIFF = """
+window.liff = {
+  init: async (o) => { window.__liffId = o.liffId; },
+  isLoggedIn: () => !!localStorage.getItem('fake_line_sub'),
+  isInClient: () => !!localStorage.getItem('fake_line_client'),
+  login: (o) => { localStorage.setItem('fake_line_sub', localStorage.getItem('fake_line_next') || 'Ufake0000000000000000000000000001');
+    const u = new URL((o && o.redirectUri) || location.href); u.searchParams.set('code', 'abc'); u.searchParams.set('state', 'xyz'); location.href = u.toString(); },
+  logout: () => localStorage.removeItem('fake_line_sub'),
+  getIDToken: () => { const s = localStorage.getItem('fake_line_sub'); return s ? 'tok:' + s + ':' + (localStorage.getItem('fake_line_name') || 'น้องไลน์') : null; },
+};
+"""
+def api_call(action, **kw):
+    body = json.dumps(dict(action=action, **kw)).encode()
+    return json.loads(urllib.request.urlopen(urllib.request.Request(API, data=body, headers={'Content-Type': 'text/plain'})).read())
 
 def get(path):
     return urllib.request.urlopen('http://127.0.0.1:8787' + path).read().decode()
@@ -36,6 +51,8 @@ def run_device(p, dname, opts):
         u = r.request.url
         if 'cdnjs.cloudflare.com' in u and 'qrcode' in u:
             return r.fulfill(path=QR, content_type='text/javascript')
+        if 'static.line-scdn.net/liff' in u:
+            return r.fulfill(body=FAKE_LIFF, content_type='text/javascript')
         if 'fonts.googleapis.com' in u or 'fonts.gstatic.com' in u:
             return r.fulfill(status=200, body='', content_type='text/css')
         if u.startswith('https://www.facebook.com') or u.startswith('https://www.instagram.com'):
@@ -181,7 +198,10 @@ def run_device(p, dname, opts):
     def register():
         code = info['groups'][3]['inviteCode']
         page.goto(BASE + '/index.html?api=' + API + '&join=' + code)
-        expect(page.get_by_role('heading', name='สมัครเข้า กลุ่ม 4')).to_be_visible()
+        try:
+            expect(page.get_by_role('heading', name='สมัครเข้า กลุ่ม 4')).to_be_visible()
+        except AssertionError:
+            raise AssertionError('หน้าที่เห็น: ' + page.locator('#app').inner_text()[:200].replace('\n', ' | ') + ' url=' + page.url)
         page.fill('input[name=username]', 'Newbie' + dname[:3].upper()); page.fill('input[name=p1]', '23456789'); page.fill('input[name=p2]', '23456780')
         page.get_by_role('button', name='สมัครสมาชิก').click(); toast_has('ไม่ตรงกัน')
         page.fill('input[name=p2]', '23456789')
@@ -325,6 +345,55 @@ def run_device(p, dname, opts):
         expect(page.locator('.hero')).to_be_visible()
         shot('13-after-reset')
     step('รีเซ็ตรหัส → บังคับตั้งรหัสใหม่ → ใช้งานต่อ', must_change)
+
+    def line_flow():
+        at = api_call('login', login='Supporter', password='adminpass123')['data']['token']
+        r = api_call('adminSaveSettings', token=at, settings={'liffId': '2001234567-AbCdEfGh', 'lineChannelId': '2001234567'}); assert r['ok'], r
+        code = info['groups'][4]['inviteCode']
+        page.goto(url); page.evaluate("localStorage.clear(); sessionStorage.clear(); localStorage.setItem('fake_line_next','Uline" + dname + "000000000000000000000001'); localStorage.setItem('fake_line_name','มะลิ " + dname + "')")
+        page.goto(BASE + '/index.html?api=' + API + '&join=' + code)
+        page.get_by_role('button', name='สมัครด้วย LINE').click()
+        expect(page.locator('#newId')).to_have_text(re.compile(r'^RM-05-\d{5}$'))
+        expect(page.locator('.idcard')).to_contain_text('ชื่อ LINE มะลิ')
+        assert 'code=' not in page.url and 'join=' not in page.url, page.url
+        shot('15-line-registered')
+        page.get_by_role('button', name='ไปต่อ').click()
+        expect(page.locator('.note')).to_contain_text('รอแอดมินอนุมัติ')
+        uid = api_call('adminSignups', token=at)['data']['items']; uid = [x for x in uid if x['groupId'] == '05'][0]['uid']
+        api_call('adminDecideSignup', token=at, uid=uid, approve=True)
+        # เข้าใหม่จากเบราว์เซอร์ธรรมดา → ปุ่มเข้าด้วย LINE
+        page.evaluate("localStorage.removeItem('rl_token')"); page.goto(url)
+        page.get_by_role('button', name='เข้าด้วย LINE').click()
+        expect(page.locator('.hero')).to_contain_text('ลงคลิปของคุณก่อน')
+        page.locator('.tabbar').get_by_role('button', name='บัญชี').click()
+        expect(page.locator('#main')).to_contain_text('ผูกแล้ว')
+        page.fill('form[data-form=setPw] input[name=p1]', '23456789'); page.fill('form[data-form=setPw] input[name=p2]', '23456789')
+        page.get_by_role('button', name='ตั้งรหัสผ่านสำรอง').click(); toast_has('ตั้งรหัสผ่านสำรองแล้ว')
+        expect(page.locator('form[data-form=changePw]')).to_be_visible()
+        no_hscroll('line account'); shot('16-line-account')
+        # เปิดในแอป LINE (user agent มี Line/) โดยไม่มี token → เข้าอัตโนมัติ
+        page.evaluate("localStorage.removeItem('rl_token'); localStorage.setItem('fake_line_client','1')")
+        lo = dict(opts); lo['user_agent'] = opts['user_agent'] + ' Line/14.19.0'
+        ctxL = browser.new_context(**lo, storage_state=ctx.storage_state()); ctxL.route('**/*', route)
+        pl = ctxL.new_page(); pl.on('pageerror', lambda e: errors.append('pageerrorL: ' + str(e)))
+        pl.goto(url)
+        expect(pl.locator('.hero')).to_be_visible()
+        # บัญชี LINE ที่ยังไม่สมัคร เปิดในแอป LINE → แจ้งให้ใช้ลิงก์สมัคร
+        pl.evaluate("localStorage.removeItem('rl_token'); localStorage.setItem('fake_line_sub','Unot" + dname + "registered000000000000001')"); pl.goto(url)
+        expect(pl.locator('.note')).to_contain_text('ยังไม่ได้สมัคร')
+        ctxL.close()
+        page.evaluate("localStorage.removeItem('fake_line_client')")
+    step('สมัครด้วย LINE → รหัสทันที → อนุมัติ → เข้าด้วย LINE / อัตโนมัติในแอป LINE / ตั้งรหัสสำรอง', line_flow)
+
+    def link_line():
+        page.evaluate("localStorage.clear(); sessionStorage.clear(); localStorage.setItem('fake_line_next','Ulink" + dname + "0000000000000000000000001')")
+        page.goto(url)
+        page.fill('input[name=login]', 'mem08'); page.fill('input[name=password]', 'password1'); page.get_by_role('button', name='เข้าสู่ระบบ', exact=True).click()
+        page.locator('.tabbar').get_by_role('button', name='บัญชี').click()
+        page.get_by_role('button', name='ผูกบัญชี LINE').click()
+        toast_has('ผูกบัญชี LINE แล้ว')
+        expect(page.locator('#main')).to_contain_text('ผูกแล้ว')
+    step('สมาชิกเดิมผูกบัญชี LINE', link_line)
 
     real_errors = [e for e in errors if 'favicon' not in e]
     step('ไม่มี JavaScript error และไม่มี CORS preflight', lambda: (_ for _ in ()).throw(AssertionError('; '.join(real_errors[:5]))) if real_errors else None)

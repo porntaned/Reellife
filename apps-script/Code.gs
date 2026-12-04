@@ -6,7 +6,7 @@
 
 const SPREADSHEET_ID = '1GDGH09TLaeiMGbo5GJq5rYaokP2R0-BupPWUBycBpwA';
 const TZ = 'Asia/Bangkok';
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.1.0';
 const HASH_ITER = 1000;
 const TOKEN_DAYS = 7;
 const MAX_FAIL = 5;
@@ -20,7 +20,7 @@ const SCHEMA = {
   Groups: ['groupId', 'name', 'inviteCode', 'status', 'nextSeq', 'createdAt'],
   Members: ['uid', 'memberId', 'username', 'displayName', 'passHash', 'salt', 'role', 'status', 'groupId',
     'requestedGroupId', 'pendingGroupId', 'pendingFrom', 'mustChange', 'failCount', 'lockUntil',
-    'createdAt', 'approvedAt', 'idHistory', 'notice', 'signupGroupId'],
+    'createdAt', 'approvedAt', 'idHistory', 'notice', 'signupGroupId', 'lineUserId'],
   Sessions: ['token', 'uid', 'createdAt', 'expiresAt', 'revoked'],
   Boards: ['date', 'boardId', 'groupId', 'boardNo', 'status', 'postUntil', 'viewUntil', 'maxClips', 'closed', 'createdAt'],
   Videos: ['date', 'videoId', 'boardId', 'groupId', 'uid', 'memberId', 'url', 'platform', 'productName',
@@ -48,6 +48,8 @@ const DEFAULT_SETTINGS = {
   seqUid: '0',
   lastStatsDate: '',
   archiveVersion: '1',
+  liffId: '',             // LIFF ID จาก LINE Developers (ตั้งในหน้าแอดมิน)
+  lineChannelId: '',      // Channel ID ของ LINE Login
 };
 
 const STATUS = {
@@ -279,6 +281,7 @@ function publicMember_(m) {
     pendingGroupId: m.pendingGroupId, pendingGroupName: m.pendingGroupId ? groupName_(m.pendingGroupId) : '',
     pendingFrom: m.pendingFrom, requestedGroupId: m.requestedGroupId, notice: m.notice,
     createdAt: m.createdAt, approvedAt: m.approvedAt, idHistory: m.idHistory,
+    loginName: m.username, hasPassword: !!m.passHash, lineLinked: !!m.lineUserId,
   };
 }
 
@@ -550,9 +553,9 @@ function doPost(e) {
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
-const PUBLIC = { ping: 1, inviteInfo: 1, register: 1, login: 1 };
+const PUBLIC = { ping: 1, config: 1, inviteInfo: 1, register: 1, login: 1, lineLogin: 1 };
 const ALLOW_MUSTCHANGE = { me: 1, changePassword: 1, logout: 1 };
-const PENDING_OK = { me: 1, changePassword: 1, logout: 1 };
+const PENDING_OK = { me: 1, changePassword: 1, logout: 1, linkLine: 1 };
 
 function route_(b) {
   const a = String(b.action || '');
@@ -587,6 +590,52 @@ function withLock_(fn) {
 /* ------------------------------------------------------------------ */
 const HANDLERS = {
   ping: () => ({ pong: true, time: ts_(), version: APP_VERSION }),
+
+  config: () => ({ liffId: getSetting_('liffId') || '', siteUrl: getSetting_('siteUrl') || '', version: APP_VERSION }),
+
+  /** สมัคร/เข้าสู่ระบบด้วยบัญชี LINE (LIFF) — ส่ง idToken จาก liff.getIDToken() */
+  lineLogin: (_, b) => {
+    const info = verifyLine_(String(b.idToken || ''));
+    const code = String(b.code || '').toUpperCase().trim();
+    return withLock_(() => {
+      let m = members_().find(x => x.lineUserId === info.sub && x.status !== 'rejected');
+      if (m) {
+        if (m.status === 'suspended') err_('บัญชีถูกระงับ ติดต่อแอดมิน');
+        m.failCount = '0'; m.lockUntil = ''; saveMember_(m);
+        const token = createSession_(m.uid);
+        if (m.status === 'active' && m.role === 'member') recordVisit_(m);
+        return { token: token, me: publicMember_(m), created: false };
+      }
+      if (!code) err_('บัญชี LINE นี้ยังไม่ได้สมัคร กดลิงก์สมัครของกลุ่มที่แอดมินส่งให้', 'NEED_INVITE');
+      const g = readAll_('Groups').find(x => x.inviteCode === code && x.status === 'active');
+      if (!g) err_('โค้ดเชิญไม่ถูกต้องหรือหมดอายุ');
+      const all = members_();
+      let base = 'line_' + info.sub.slice(-8).toLowerCase().replace(/[^a-z0-9]/g, '0'); let username = base; let k = 1;
+      while (all.some(x => x.username === username)) { username = base.slice(0, 17) + '_' + (k++); }
+      const display = String(info.name || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40) || username;
+      m = {
+        uid: nextUid_(), memberId: nextMemberId_(g.groupId), username: username, displayName: display,
+        passHash: '', salt: newSalt_(), role: 'member', status: 'pending', groupId: g.groupId,
+        requestedGroupId: '', pendingGroupId: '', pendingFrom: '', mustChange: '', failCount: '0', lockUntil: '',
+        createdAt: ts_(), approvedAt: '', idHistory: '', notice: '', signupGroupId: g.groupId, lineUserId: info.sub,
+      };
+      appendRows_('Members', [m]);
+      const token = createSession_(m.uid);
+      return { token: token, memberId: m.memberId, groupName: g.name, me: publicMember_(m), created: true };
+    });
+  },
+
+  linkLine: (me, b) => {
+    const info = verifyLine_(String(b.idToken || ''));
+    return withLock_(() => {
+      const other = members_().find(x => x.lineUserId === info.sub && x.uid !== me.uid && x.status !== 'rejected');
+      if (other) err_('บัญชี LINE นี้ผูกกับรหัส ' + other.memberId + ' อยู่แล้ว');
+      const m = memberByUid_(me.uid, true);
+      m.lineUserId = info.sub; saveMember_(m);
+      return { me: publicMember_(m) };
+    });
+  },
+
 
   inviteInfo: (_, b) => {
     const code = String(b.code || '').toUpperCase().trim();
@@ -665,7 +714,7 @@ const HANDLERS = {
     if (np.length < 8) err_('รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัว');
     return withLock_(() => {
       const m = memberByUid_(me.uid, true);
-      if (m.mustChange !== '1' && hashPw_(String(b.oldPassword || ''), m.salt) !== m.passHash) err_('รหัสผ่านเดิมไม่ถูกต้อง');
+      if (m.mustChange !== '1' && m.passHash && hashPw_(String(b.oldPassword || ''), m.salt) !== m.passHash) err_('รหัสผ่านเดิมไม่ถูกต้อง');
       if (hashPw_(np, m.salt) === m.passHash) err_('รหัสผ่านใหม่ต้องไม่ซ้ำรหัสเดิม');
       m.salt = newSalt_(); m.passHash = hashPw_(np, m.salt); m.mustChange = '';
       saveMember_(m);
@@ -1054,6 +1103,7 @@ const HANDLERS = {
         requestedGroupId: m.requestedGroupId, requestedGroupName: m.requestedGroupId ? groupName_(m.requestedGroupId) : '',
         pendingGroupId: m.pendingGroupId, pendingGroupName: m.pendingGroupId ? groupName_(m.pendingGroupId) : '', pendingFrom: m.pendingFrom,
         locked: !!(m.lockUntil && Number(m.lockUntil) > now_().getTime()), idHistory: m.idHistory, createdAt: m.createdAt,
+        line: !!m.lineUserId, loginName: m.username,
       })),
     };
   },
@@ -1103,7 +1153,7 @@ const HANDLERS = {
   adminGroups: () => {
     const ms = members_();
     return {
-      siteUrl: getSetting_('siteUrl'),
+      siteUrl: getSetting_('siteUrl'), liffId: getSetting_('liffId') || '',
       items: readAll_('Groups').map(g => ({
         groupId: g.groupId, name: g.name, inviteCode: g.inviteCode, status: g.status,
         members: ms.filter(m => m.groupId === g.groupId && m.status === 'active' && m.role === 'member').length,
@@ -1143,7 +1193,7 @@ const HANDLERS = {
 
   adminSaveSettings: (me, b) => withLock_(() => {
     const s = b.settings || {};
-    const allowed = { postUntil: isHM_, viewUntil: isHM_, maxClips: intRange_(2, 500), adminClipsPerDay: intRange_(0, 50), maxPostsPerDay: intRange_(1, 5), target: intRange_(1, 500), proofSimilarity: v => Number(v) > 0 && Number(v) <= 1, shortNameWarn: intRange_(0, 200), siteUrl: v => v === '' || /^https:\/\/\S+$/.test(v) };
+    const allowed = { postUntil: isHM_, viewUntil: isHM_, maxClips: intRange_(2, 500), adminClipsPerDay: intRange_(0, 50), maxPostsPerDay: intRange_(1, 5), target: intRange_(1, 500), proofSimilarity: v => Number(v) > 0 && Number(v) <= 1, shortNameWarn: intRange_(0, 200), siteUrl: v => v === '' || /^https:\/\/\S+$/.test(v), liffId: v => v === '' || /^\d{6,12}-[A-Za-z0-9]{4,20}$/.test(v), lineChannelId: v => v === '' || /^\d{6,12}$/.test(v) };
     const changed = {};
     Object.keys(s).forEach(k => {
       if (!allowed[k]) return; const v = String(s[k]).trim();
@@ -1207,6 +1257,20 @@ const HANDLERS = {
   },
 };
 
+/** ยืนยัน ID token กับ LINE แล้วคืน { sub, name } */
+function verifyLine_(idToken) {
+  const ch = getSetting_('lineChannelId');
+  if (!ch || !getSetting_('liffId')) err_('ยังไม่ได้ตั้งค่า LINE ในหน้าแอดมิน', 'LINE_OFF');
+  if (!idToken || idToken.length > 4000) err_('เข้าสู่ระบบด้วย LINE ไม่สำเร็จ ลองใหม่อีกครั้ง', 'LINE_EXPIRED');
+  const res = UrlFetchApp.fetch('https://api.line.me/oauth2/v2.1/verify', { method: 'post', payload: { id_token: idToken, client_id: ch }, muteHttpExceptions: true });
+  let body = {}; try { body = JSON.parse(res.getContentText()); } catch (e) { body = {}; }
+  if (res.getResponseCode() !== 200 || !body.sub) {
+    if (/expired/i.test(String(body.error_description || ''))) err_('การยืนยันตัวตนกับ LINE หมดเวลา', 'LINE_EXPIRED');
+    err_('ยืนยันตัวตนกับ LINE ไม่สำเร็จ (' + (body.error_description || res.getResponseCode()) + ')', 'LINE_FAIL');
+  }
+  if (String(body.aud) !== String(ch)) err_('ยืนยันตัวตนกับ LINE ไม่สำเร็จ (ช่องทางไม่ตรง)', 'LINE_FAIL');
+  return { sub: String(body.sub), name: String(body.name || '') };
+}
 function intRange_(a, b) { return v => /^\d+$/.test(v) && Number(v) >= a && Number(v) <= b; }
 function proofLabel_(s) { return { auto: 'ผ่านอัตโนมัติ', pending: 'รอแอดมินตรวจ', approved: 'แอดมินอนุมัติ', rejected: 'ไม่ผ่าน' }[s] || s; }
 function hasClicks_(date, videoId) {
@@ -1223,7 +1287,8 @@ function boardLabel_(day, boardId) {
 }
 function publicSettings_(all) {
   const s = settings_(); const keys = ['postUntil', 'viewUntil', 'maxClips', 'adminClipsPerDay', 'maxPostsPerDay', 'target', 'siteUrl'];
-  if (all) keys.push('proofSimilarity', 'shortNameWarn');
+  keys.push('liffId');
+  if (all) keys.push('proofSimilarity', 'shortNameWarn', 'lineChannelId');
   const o = {}; keys.forEach(k => { o[k] = s[k] == null ? DEFAULT_SETTINGS[k] : s[k]; }); return o;
 }
 /** หาบอร์ดที่ยังลงได้ของกลุ่ม ถ้าเต็มทุกบอร์ดจะเปิดบอร์ดใหม่ (เมื่อ peek=false) */

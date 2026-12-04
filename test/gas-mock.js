@@ -171,11 +171,23 @@ function createEnv(opts = {}) {
   const DriveApp = {
     getFileById: () => ({ getParents: () => ({ hasNext: () => false }), moveTo() {} }),
   };
+  const lineCalls = [];
+  const UrlFetchApp = {
+    fetch(url, o) {
+      lineCalls.push(url);
+      if (url !== 'https://api.line.me/oauth2/v2.1/verify') throw new Error('unexpected fetch ' + url);
+      const tok = String(o.payload.id_token); const p = tok.split(':');
+      const resp = (code, obj) => ({ getResponseCode: () => code, getContentText: () => JSON.stringify(obj) });
+      if (tok === 'expired') return resp(400, { error: 'invalid_request', error_description: 'IdToken expired.' });
+      if (p[0] !== 'tok') return resp(400, { error: 'invalid_request', error_description: 'Invalid IdToken.' });
+      return resp(200, { iss: 'https://access.line.me', sub: p[1], aud: p[3] || o.payload.client_id, name: p[2] || 'LINE User' });
+    },
+  };
   const logs = [];
   const sandbox = {
     Date: FakeDate, Math, JSON, String, Number, Object, Array, Error, RegExp, Boolean, Buffer,
     SpreadsheetApp, Utilities, CacheService: { getScriptCache: () => cache }, LockService: { getScriptLock: () => lock },
-    ScriptApp, ContentService, DriveApp,
+    ScriptApp, ContentService, DriveApp, UrlFetchApp,
     console: { log: (...a) => logs.push(a.join(' ')), error: (...a) => logs.push('ERR ' + a.join(' ')) },
   };
   vm.createContext(sandbox);
@@ -191,7 +203,7 @@ function createEnv(opts = {}) {
   }
   function setTime(iso) { clock.t = typeof iso === 'number' ? iso : Date.parse(iso); }
   function bkk(ymd, hm) { return setTime(ymd + 'T' + hm + ':00+07:00'); }
-  return { call, run, setTime, bkk, clock, main, files, cache: store, stats, logs, triggers, sandbox, Sheet };
+  return { call, run, setTime, bkk, clock, main, files, cache: store, stats, logs, triggers, sandbox, Sheet, lineCalls };
 }
 
 module.exports = { createEnv };

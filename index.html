@@ -51,6 +51,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn.primary{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 6px 20px -8px rgba(236,72,153,.7)}
 .btn.cyan{background:var(--accent);border-color:transparent;color:#06222a}
 .btn.ghost{background:transparent}
+.btn.line{background:#06C755;border-color:transparent;color:#fff}
 .btn.danger{border-color:rgba(251,113,133,.5);color:var(--bad);background:transparent}
 .btn.sm{min-height:38px;padding:6px 14px;font-size:.9rem}
 .btn.block{width:100%}
@@ -150,6 +151,9 @@ tr.sel td{background:rgba(139,92,246,.15)}
 .toast{position:fixed;left:50%;bottom:calc(84px + var(--safe-b));transform:translateX(-50%);z-index:60;max-width:calc(100% - 32px);padding:12px 18px;border-radius:14px;background:#2d1d55;border:1px solid var(--line);box-shadow:0 10px 30px -10px #000;font-size:.95rem}
 .toast.err{border-color:var(--bad);color:#ffd6dd}
 .center{text-align:center}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.86rem;margin:16px 0 4px}.or::before,.or::after{content:'';flex:1;border-top:1px solid var(--line)}
+details.alt>summary{cursor:pointer;color:var(--muted);padding:12px 0;list-style:none;text-align:center;text-decoration:underline;text-underline-offset:3px}
+details.alt>summary::-webkit-details-marker{display:none}
 .qrbox{background:#fff;padding:12px;border-radius:14px;display:inline-block;line-height:0}
 .qrbox img,.qrbox canvas{width:200px;height:200px}
 .empty{padding:28px 12px;text-align:center;color:var(--muted)}
@@ -210,7 +214,7 @@ async function copyText(text) {
 /* ====== API ====== */
 async function api(action, data = {}, opt = {}) {
   if (!/^https?:\/\//.test(API_URL)) throw new Error('ยังไม่ได้ตั้งค่าที่อยู่หลังบ้าน (API_URL_DEFAULT ใน index.html)');
-  const body = JSON.stringify(Object.assign({ action, token: S.token }, data));
+  const body = JSON.stringify(Object.assign({ action, token: opt.token || S.token }, data));
   const tries = READ_ACTIONS.has(action) ? 2 : 1; // คำสั่งที่บันทึกข้อมูลห้ามส่งซ้ำอัตโนมัติ
   let lastErr;
   for (let i = 0; i < tries; i++) {
@@ -250,11 +254,78 @@ const IC = {
   acc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
 };
 
+/* ====== LINE (LIFF) ====== */
+const CFG_KEY = 'rl_cfg';
+let CFG = (() => { try { return JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); } catch (e) { return {}; } })();
+let LIFF_READY = null;
+async function loadConfig() {
+  try { const d = await api('config'); CFG = d; localStorage.setItem(CFG_KEY, JSON.stringify(d)); } catch (e) { /* ใช้ค่าเดิม */ }
+  return CFG;
+}
+function loadScript(src) {
+  return new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.charset = 'utf-8'; el.onload = res; el.onerror = () => rej(new Error('โหลดระบบ LINE ไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่')); document.head.appendChild(el); });
+}
+function initLiff() {
+  if (!CFG.liffId) return Promise.reject(new Error('ยังไม่ได้ตั้งค่าการเข้าด้วย LINE'));
+  if (!LIFF_READY) {
+    LIFF_READY = (async () => {
+      if (typeof liff === 'undefined') await loadScript('https://static.line-scdn.net/liff/edge/2/sdk.js');
+      await liff.init({ liffId: CFG.liffId });
+      return liff;
+    })();
+    LIFF_READY.catch(() => { LIFF_READY = null; });
+  }
+  return LIFF_READY;
+}
+const inLineApp = () => /\bLine\//i.test(navigator.userAgent);
+function cleanUrl() {
+  const u = new URL(location.href);
+  ['code', 'state', 'liffClientId', 'liffRedirectUri', 'liff.state', 'error', 'error_description', 'join'].forEach(k => u.searchParams.delete(k));
+  history.replaceState(null, '', u.pathname + u.search);
+}
+/** เริ่มเข้าด้วย LINE: mode 'login' (สมัคร/เข้า) หรือ 'link' (ผูกกับบัญชีที่ล็อกอินอยู่) */
+async function lineStart(mode, code) {
+  sessionStorage.setItem('rl_line', JSON.stringify({ mode: mode, code: code || '' }));
+  const l = await initLiff();
+  if (!l.isLoggedIn()) { l.login({ redirectUri: location.href }); return; } // ไปหน้า LINE แล้วกลับมาที่หน้านี้
+  return lineFinish();
+}
+async function lineFinish() {
+  let st = {}; try { st = JSON.parse(sessionStorage.getItem('rl_line') || '{}'); } catch (e) { st = {}; }
+  sessionStorage.removeItem('rl_line');
+  const l = await initLiff();
+  const idToken = l.getIDToken();
+  if (!idToken) throw new Error('เข้าสู่ระบบด้วย LINE ไม่สำเร็จ ลองใหม่อีกครั้ง');
+  try {
+    if (st.mode === 'link') { const d = await api('linkLine', { idToken }); S.me = d.me; cleanUrl(); S.tab = 'acc'; render(); toast('ผูกบัญชี LINE แล้ว'); return; }
+    const d = await api('lineLogin', { idToken, code: st.code || '' });
+    setToken(d.token, d.me); cleanUrl();
+    if (d.created) return showRegistered(d);
+    S.tab = 'board'; render();
+  } catch (e) {
+    if (e.code === 'LINE_EXPIRED') { try { l.logout(); } catch (x) { /* ข้าม */ } sessionStorage.setItem('rl_line', JSON.stringify(st)); l.login({ redirectUri: location.href }); return; }
+    throw e;
+  }
+}
+
 /* ====== เริ่มต้น ====== */
 async function boot() {
-  const join = qs.get('join');
-  if (join) return renderJoin(join.toUpperCase());
-  if (!S.token) return render();
+  const q0 = new URLSearchParams(location.search);
+  let join = (q0.get('join') || '').toUpperCase();
+  const returning = (q0.has('code') && q0.has('state')) || q0.has('liff.state') || !!sessionStorage.getItem('rl_line');
+  if (!CFG.liffId || join || returning || inLineApp()) await loadConfig(); else loadConfig();
+  if (CFG.liffId && (returning || (inLineApp() && !S.token))) {
+    try {
+      const l = await initLiff();
+      join = (new URLSearchParams(location.search).get('join') || join).toUpperCase();
+      if (sessionStorage.getItem('rl_line') && l.isLoggedIn()) return await lineFinish();
+      if (!S.token && l.isLoggedIn() && l.isInClient()) { sessionStorage.setItem('rl_line', JSON.stringify({ mode: 'login', code: join })); return await lineFinish(); }
+    } catch (e) {
+      if (e.code === 'NEED_INVITE') S.lineMsg = e.message; else S.lineErr = e.message;
+    }
+  }
+  if (join) return renderJoin(join);
+  if (!S.token) { render(); if (S.lineErr) toast(S.lineErr, true); return; }
   try { const d = await api('me', {}, { noAuthRedirect: true }); S.me = d.me; S.today = d.today; }
   catch (e) { if (e.code === 'AUTH') logoutLocal(); else { app().innerHTML = errorBox(e.message); return; } }
   render();
@@ -278,7 +349,9 @@ function renderLogin() {
   app().innerHTML = `
   <div class="top"><span class="logo">Reellife</span><span class="star" aria-hidden="true" style="position:static">✦</span></div>
   <div class="sec"><h1>เข้าสู่ระบบ</h1><p class="muted">บอร์ดคลิปประจำวันของกลุ่มคุณ</p></div>
-  <form class="panel sec" data-form="login" autocomplete="on">
+  ${S.lineMsg ? `<div class="note warnbox sec small">${esc(S.lineMsg)}</div>` : ''}
+  ${CFG.liffId ? `<button class="btn line block sec" data-act="lineLogin">เข้าด้วย LINE</button><div class="or">หรือใช้รหัสผ่าน</div>` : ''}
+  <form class="panel ${CFG.liffId ? '' : 'sec'}" data-form="login" autocomplete="on">
     <label class="f"><span>ชื่อผู้ใช้ หรือ รหัสประจำตัว (RM-xx-xxxxx)</span><input class="i" name="login" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
     <label class="f"><span>รหัสผ่าน</span><input class="i" type="password" name="password" autocomplete="current-password" required></label>
     <button class="btn primary block" style="margin-top:18px">เข้าสู่ระบบ</button>
@@ -321,20 +394,21 @@ async function renderJoin(code) {
   }
   app().innerHTML = `
   <div class="top"><span class="logo">Reellife</span></div>
-  <div class="sec"><h1>สมัครเข้า ${esc(info.groupName)}</h1><p class="muted">ตั้งชื่อผู้ใช้และรหัสผ่านเอง ระบบจะออกรหัสประจำตัวให้ทันที</p></div>
-  <form class="panel sec" data-form="register" data-code="${esc(code)}">
+  <div class="sec"><h1>สมัครเข้า ${esc(info.groupName)}</h1><p class="muted">${CFG.liffId ? 'สมัครด้วยบัญชี LINE ไม่ต้องตั้งรหัสผ่าน' : 'ตั้งชื่อผู้ใช้และรหัสผ่านเอง'} ระบบจะออกรหัสประจำตัวให้ทันที</p></div>
+  ${CFG.liffId ? `<button class="btn line block sec" data-act="lineJoin" data-code="${esc(code)}">สมัครด้วย LINE</button><p class="small muted">LINE จะขออนุญาตใช้ชื่อและรูปโปรไฟล์ กด "อนุญาต" ครั้งเดียว ครั้งต่อไปกดลิงก์แล้วเข้าได้เลย</p><details class="alt"><summary>หรือตั้งชื่อผู้ใช้และรหัสผ่านเอง</summary>` : ''}
+  <form class="panel ${CFG.liffId ? '' : 'sec'}" data-form="register" data-code="${esc(code)}">
     <label class="f"><span>ชื่อผู้ใช้</span><input class="i" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[A-Za-z0-9_]{4,20}" placeholder="เช่น Test1" required><div class="hint">ตัวอักษรภาษาอังกฤษ ตัวเลข หรือ _ ยาว 4–20 ตัว ตัวพิมพ์เล็กหรือใหญ่ก็ได้ (ตอนล็อกอินไม่ต้องตรงตัวพิมพ์)</div></label>
     <label class="f"><span>รหัสผ่าน</span><input class="i" type="password" name="p1" minlength="8" autocomplete="new-password" placeholder="เช่น 23456789" required><div class="hint">อย่างน้อย 8 ตัว ใช้ตัวเลขล้วนได้ ไม่ควรซ้ำกับรหัส Facebook หรือ Shopee</div></label>
     <label class="f"><span>พิมพ์รหัสผ่านอีกครั้ง</span><input class="i" type="password" name="p2" minlength="8" autocomplete="new-password" required></label>
     <button class="btn primary block" style="margin-top:18px">สมัครสมาชิก</button>
-  </form>`;
+  </form>${CFG.liffId ? '</details>' : ''}`;
 }
 function showRegistered(d) {
   history.replaceState(null, '', location.pathname);
   app().innerHTML = `
   <div class="top"><span class="logo">Reellife</span></div>
   <div class="sec"><h1>สมัครเรียบร้อย</h1><p class="muted">นี่คือรหัสประจำตัวของคุณ เก็บไว้ให้ดี</p></div>
-  <div class="idcard sec"><div>รหัสประจำตัว</div><div class="id" id="newId">${esc(d.memberId)}</div><div class="small">${esc(d.groupName)} · ชื่อผู้ใช้ ${esc(d.me.username)}</div></div>
+  <div class="idcard sec"><div>รหัสประจำตัว</div><div class="id" id="newId">${esc(d.memberId)}</div><div class="small">${esc(d.groupName)} · ${d.me.lineLinked ? 'ชื่อ LINE' : 'ชื่อผู้ใช้'} ${esc(d.me.username)}</div></div>
   <div class="row sec"><button class="btn block grow" data-act="copyId">คัดลอกรหัส</button><button class="btn block grow" data-act="saveId">บันทึกเป็นรูป</button></div>
   <div class="note sec"><b>สถานะ: รออนุมัติ</b><p class="small">แอดมินจะตรวจและอนุมัติให้ จากนั้นคุณลงคลิปได้ทันที</p></div>
   <button class="btn primary block sec" data-act="toPending">ไปต่อ</button>`;
@@ -515,8 +589,16 @@ async function loadAccount() {
     <p class="muted small">แอดมินเป็นคนย้ายให้ มีผลตั้งแต่วันถัดไป และคุณจะได้รหัสประจำตัวใหม่ของกลุ่มนั้น</p>
     <select class="i" name="groupId"><option value="">ไม่ขอย้าย</option>${groups.map(g => `<option value="${esc(g.groupId)}" ${me.requestedGroupId === g.groupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>
     <button class="btn block" style="margin-top:10px">ส่งคำขอ</button></form>
-  ${pwForm()}
+  <div class="panel sec"><h3>บัญชี LINE</h3>${me.lineLinked ? '<p class="small"><span class="tag s-ok">ผูกแล้ว</span> กดลิงก์ในแอป LINE แล้วเข้าได้เลย</p>' : (CFG.liffId ? '<p class="small muted">ผูกไว้เพื่อเข้าด้วย LINE ได้โดยไม่ต้องพิมพ์รหัสผ่าน</p><button class="btn line block" data-act="lineLink">ผูกบัญชี LINE</button>' : '<p class="small muted">ยังไม่เปิดใช้การเข้าด้วย LINE</p>')}</div>
+  ${me.hasPassword === false ? setPwForm(me) : pwForm()}
   <button class="btn danger block sec" data-act="logout">ออกจากระบบ</button>`;
+}
+function setPwForm(me) {
+  return `<form class="panel sec" data-form="setPw"><h3>ตั้งรหัสผ่านสำรอง</h3>
+    <p class="small muted">ใช้เมื่อเข้าด้วย LINE ไม่ได้ เช่น เปิดจากคอมพิวเตอร์ เข้าด้วยรหัส <b>${esc(me.memberId)}</b> และรหัสผ่านนี้</p>
+    <label class="f"><span>รหัสผ่าน (อย่างน้อย 8 ตัว)</span><input class="i" type="password" name="p1" minlength="8" autocomplete="new-password" required></label>
+    <label class="f"><span>พิมพ์รหัสผ่านอีกครั้ง</span><input class="i" type="password" name="p2" minlength="8" autocomplete="new-password" required></label>
+    <button class="btn block" style="margin-top:14px">ตั้งรหัสผ่านสำรอง</button></form>`;
 }
 function pwForm() {
   return `<form class="panel sec" data-form="changePw"><h3>เปลี่ยนรหัสผ่าน</h3>
@@ -614,6 +696,9 @@ async function aBoardSet() {
     <label class="f grow"><span>กดดูได้ถึง</span><input class="i" type="time" name="viewUntil" value="${esc(s.viewUntil)}"></label>
     <label class="f grow"><span>ความเหมือนชื่อสินค้าที่ผ่านอัตโนมัติ (0–1)</span><input class="i" name="proofSimilarity" inputmode="decimal" value="${esc(s.proofSimilarity)}"></label>
     <label class="f grow"><span>เตือนเมื่อชื่อสินค้าสั้นกว่า (ตัวอักษร)</span><input class="i" type="number" name="shortNameWarn" value="${esc(s.shortNameWarn)}"></label></div>
+    <h3 style="margin-top:18px">เข้าด้วย LINE</h3><p class="muted small">ค่าจาก LINE Developers Console เว้นว่างไว้ถ้ายังไม่ใช้</p>
+    <div class="row"><label class="f grow"><span>LIFF ID</span><input class="i" name="liffId" value="${esc(s.liffId || '')}" placeholder="1234567890-AbCdEfGh" autocapitalize="none" spellcheck="false"></label>
+    <label class="f grow"><span>Channel ID</span><input class="i" name="lineChannelId" inputmode="numeric" value="${esc(s.lineChannelId || '')}" placeholder="1234567890"></label></div>
     <button class="btn primary block" style="margin-top:14px">บันทึกค่าระบบ</button></form>
   <div class="sec"><h3>บันทึกการเปลี่ยนแปลง</h3><div class="tw" style="margin-top:8px;max-height:320px"><table><thead><tr><th>เวลา</th><th>โดย</th><th>รายการ</th><th>รายละเอียด</th></tr></thead><tbody>${lg.items.map(r => `<tr><td>${esc(r.ts)}</td><td>${esc(r.by)}</td><td>${esc(r.action)}</td><td class="wrap tiny">${esc(r.detail)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">ยังไม่มี</td></tr>'}</tbody></table></div></div>`;
 }
@@ -669,7 +754,7 @@ async function aMembers() {
   M().innerHTML = `<h1>สมาชิกทั้งหมด</h1><form class="row sec" data-form="mq"><input class="i grow" style="flex:1 1 200px" name="q" placeholder="ค้นหาชื่อผู้ใช้ หรือรหัส" value="${esc(S.mq || '')}" type="search"><button class="btn sm">ค้นหา</button></form>
   <p class="small muted">${d.items.length} คน${S.group ? ' ใน ' + esc(gname(S.group)) : ''}</p>
   <div class="list">${d.items.map(m => `<div><div class="row" style="justify-content:space-between"><b>${esc(m.memberId)}</b>${m.status === 'suspended' ? '<span class="tag s-bad">ระงับ</span>' : (m.status === 'pending' ? '<span class="tag s-warn">รออนุมัติ</span>' : '')}${m.locked ? '<span class="tag s-warn">ถูกล็อก 15 นาที</span>' : ''}</div>
-    <div>${esc(m.username)} · ${esc(m.groupName)}${m.idHistory ? ' <span class="tiny muted">รหัสเดิม ' + esc(m.idHistory) + '</span>' : ''}</div>
+    <div>${esc(m.username)}${m.line ? ' <span class="tag fb" style="color:#06C755;border-color:#06C75566">LINE</span>' : ''} · ${esc(m.groupName)}${m.idHistory ? ' <span class="tiny muted">รหัสเดิม ' + esc(m.idHistory) + '</span>' : ''}</div>
     ${m.requestedGroupId ? `<div class="small warn">ขอย้ายไป ${esc(m.requestedGroupName)}</div>` : ''}${m.pendingGroupId ? `<div class="small acc">จะย้ายไป ${esc(m.pendingGroupName)} วันที่ ${esc(thai(m.pendingFrom))}</div>` : ''}
     <div class="row" style="margin-top:8px"><select class="i" style="flex:1 1 140px;min-height:38px;padding:6px 10px" id="mv-${esc(m.uid)}" aria-label="ย้ายไปกลุ่ม"><option value="">ย้ายไปกลุ่ม…</option>${GROUPS.filter(g => g.status === 'active' && g.groupId !== m.groupId).map(g => `<option value="${esc(g.groupId)}" ${m.requestedGroupId === g.groupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>
     <button class="btn sm" data-act="move" data-u="${esc(m.uid)}">ย้าย</button>${m.pendingGroupId ? `<button class="btn sm ghost" data-act="cancelMove" data-u="${esc(m.uid)}">ยกเลิกการย้าย</button>` : ''}<button class="btn sm" data-act="resetPw" data-u="${esc(m.uid)}" data-n="${esc(m.memberId)}">รีเซ็ตรหัส</button>
@@ -684,9 +769,10 @@ async function aAdjust() {
 async function aGroups() {
   const d = await api('adminGroups'); GROUPS = d.items;
   const site = d.siteUrl || (location.origin + location.pathname);
+  const joinLink = code => d.liffId ? 'https://liff.line.me/' + d.liffId + '?join=' + code : site.replace(/[?#].*$/, '') + '?join=' + code;
   M().innerHTML = `<h1>จัดการกลุ่ม</h1>
-  <form class="panel sec" data-form="site"><h3>ลิงก์หน้าเว็บ</h3><p class="muted small">ใช้สร้าง QR และลิงก์สมัคร ควรเป็นลิงก์ GitHub Pages</p><input class="i" name="siteUrl" value="${esc(d.siteUrl || '')}" placeholder="${esc(location.origin + location.pathname)}" inputmode="url"><button class="btn block" style="margin-top:10px">บันทึกลิงก์หน้าเว็บ</button>${d.siteUrl ? '' : '<p class="hint">ยังไม่ได้ตั้ง ตอนนี้ QR ใช้ลิงก์ของหน้านี้</p>'}</form>
-  <div class="sec">${d.items.map(g => { const link = site.replace(/[?#].*$/, '') + '?join=' + g.inviteCode; return `<div class="panel" style="margin-top:12px"><div class="row" style="justify-content:space-between"><h3>${esc(g.name)}</h3><span class="small muted">สมาชิก ${g.members}${g.pending ? ' · รออนุมัติ ' + g.pending : ''}</span></div>
+  <form class="panel sec" data-form="site"><h3>ลิงก์หน้าเว็บ</h3><p class="muted small">${d.liffId ? 'เปิดใช้การสมัครด้วย LINE แล้ว QR และลิงก์สมัครจะเปิดในแอป LINE (ลิงก์ liff.line.me)' : 'ใช้สร้าง QR และลิงก์สมัคร ควรเป็นลิงก์ GitHub Pages'}</p><input class="i" name="siteUrl" value="${esc(d.siteUrl || '')}" placeholder="${esc(location.origin + location.pathname)}" inputmode="url"><button class="btn block" style="margin-top:10px">บันทึกลิงก์หน้าเว็บ</button>${d.siteUrl ? '' : '<p class="hint">ยังไม่ได้ตั้ง ตอนนี้ QR ใช้ลิงก์ของหน้านี้</p>'}</form>
+  <div class="sec">${d.items.map(g => { const link = joinLink(g.inviteCode); return `<div class="panel" style="margin-top:12px"><div class="row" style="justify-content:space-between"><h3>${esc(g.name)}</h3><span class="small muted">สมาชิก ${g.members}${g.pending ? ' · รออนุมัติ ' + g.pending : ''}</span></div>
     <div class="row" style="margin-top:10px;align-items:flex-start"><div class="qrbox" id="qr-${esc(g.groupId)}" data-link="${esc(link)}"></div><div class="grow" style="flex:1 1 180px"><div class="small muted">โค้ดเชิญ</div><div style="font-family:var(--head);font-size:1.4rem">${esc(g.inviteCode)}</div><div class="tiny muted break">${esc(link)}</div>
     <div class="row" style="margin-top:10px"><button class="btn sm" data-act="saveQr" data-g="${esc(g.groupId)}" data-n="${esc(g.name)}">บันทึกรูป QR</button><button class="btn sm" data-act="copyJoin" data-l="${esc(link)}">คัดลอกลิงก์</button><button class="btn sm ghost" data-act="rotate" data-g="${esc(g.groupId)}">เปลี่ยนโค้ดเชิญ</button></div></div></div>
     <form class="row" style="margin-top:12px" data-form="rename" data-g="${esc(g.groupId)}"><input class="i grow" style="flex:1 1 160px" name="name" value="${esc(g.name)}" aria-label="ชื่อกลุ่ม" maxlength="40"><button class="btn sm">เปลี่ยนชื่อ</button></form></div>`; }).join('')}</div>
@@ -720,7 +806,7 @@ const ACT = {
   forgot: () => modal(`<h2>ลืมรหัสผ่าน</h2><ol class="small" style="padding-left:20px"><li>แจ้งแอดมินกลุ่ม พร้อมบอกรหัสประจำตัว (RM-xx-xxxxx) หรือชื่อผู้ใช้</li><li>แอดมินจะรีเซ็ตและส่งรหัสชั่วคราวให้</li><li>เข้าสู่ระบบด้วยรหัสชั่วคราว แล้วตั้งรหัสใหม่ทันที</li></ol><button class="btn block" data-act="closeModal">เข้าใจแล้ว</button>`),
   closeModal: () => closeModal(),
   closeModalBg: (el, ev) => { if (ev.target === el) closeModal(); },
-  logout: async () => { try { await api('logout'); } catch (e) { /* ข้าม */ } logoutLocal(); GROUPS = []; S.tab = 'board'; S.atab = 'overview'; S.date = ''; S.today = ''; S.group = ''; S.video = null; render(); },
+  logout: async () => { const t = S.token; logoutLocal(); api('logout', {}, { token: t, noAuthRedirect: true }).catch(() => {}); GROUPS = []; S.tab = 'board'; S.atab = 'overview'; S.date = ''; S.today = ''; S.group = ''; S.video = null; render(); },
   tab: el => { S.tab = el.dataset.tab; S.page = 1; window.scrollTo(0, 0); renderMember(); },
   atab: el => { S.atab = el.dataset.tab; if (el.dataset.tab === 'video' && !el.dataset.keep) S.video = null; document.querySelectorAll('.atop .chip').forEach(c => { c.classList.toggle('on', c === el); c.setAttribute('aria-selected', c === el); }); window.scrollTo(0, 0); loadAdminTab(); },
   filter: el => { S.filter = el.dataset.f; S.page = 1; document.querySelectorAll('[data-act="filter"]').forEach(c => c.classList.toggle('on', c === el)); drawClips(); },
@@ -762,6 +848,9 @@ const ACT = {
   saveQr: el => saveQr(el.dataset.g, el.dataset.n),
   copyJoin: async el => toast((await copyText(el.dataset.l)) ? 'คัดลอกลิงก์สมัครแล้ว' : 'คัดลอกไม่ได้'),
   rotate: el => confirmBox('เปลี่ยนโค้ดเชิญ? QR และลิงก์เดิมจะใช้สมัครไม่ได้อีก', () => withBusy(el, async () => { await api('adminRotateInvite', { groupId: el.dataset.g }); toast('เปลี่ยนโค้ดเชิญแล้ว'); closeModal(); loadAdminTab(); })),
+  lineLogin: el => withBusy(el, () => lineStart('login', '')),
+  lineJoin: el => withBusy(el, () => lineStart('login', el.dataset.code)),
+  lineLink: el => withBusy(el, () => lineStart('link', '')),
   confirmYes: () => { const f = window.__confirmFn; window.__confirmFn = null; if (f) f(); },
 };
 function confirmBox(msg, fn) {
@@ -781,6 +870,7 @@ const FORM = {
     setToken(d.token, d.me); showRegistered(d);
   }),
   mustChange: (f, btn) => withBusy(btn, async () => { if (f.p1.value !== f.p2.value) throw new Error('รหัสผ่านสองช่องไม่ตรงกัน'); const d = await api('changePassword', { newPassword: f.p1.value }); S.me = d.me; toast('ตั้งรหัสผ่านใหม่แล้ว'); render(); }),
+  setPw: (f, btn) => withBusy(btn, async () => { if (f.p1.value !== f.p2.value) throw new Error('รหัสผ่านสองช่องไม่ตรงกัน'); const d = await api('changePassword', { newPassword: f.p1.value }); S.me = d.me; toast('ตั้งรหัสผ่านสำรองแล้ว'); loadAccount(); }),
   changePw: (f, btn) => withBusy(btn, async () => { if (f.p1.value !== f.p2.value) throw new Error('รหัสผ่านใหม่สองช่องไม่ตรงกัน'); await api('changePassword', { oldPassword: f.old.value, newPassword: f.p1.value }); f.reset(); toast('เปลี่ยนรหัสผ่านแล้ว'); }),
   requestMove: (f, btn) => withBusy(btn, async () => { const d = await api('requestMove', { groupId: f.groupId.value }); S.me = d.me; toast(f.groupId.value ? 'ส่งคำขอย้ายกลุ่มแล้ว แอดมินจะเป็นคนย้ายให้' : 'ยกเลิกคำขอแล้ว'); }),
   post: (f, btn) => withBusy(btn, async () => {
@@ -801,7 +891,7 @@ const FORM = {
   adminPost: (f, btn) => withBusy(btn, async () => { const d = await api('adminPost', { url: f.url.value.trim(), productName: f.productName.value.trim() }); toast('ลงคลิปทุกบอร์ดแล้ว เหลือ ' + d.left + ' คลิป'); loadAdminTab(); }),
   adminEdit: (f, btn) => withBusy(btn, async () => { await api('editClip', { videoId: f.dataset.v, productName: f.productName.value.trim(), url: f.url.value.trim() }); toast('บันทึกการแก้ไขแล้ว'); closeModal(); loadAdminTab(); }),
   bset: (f, btn) => { const scope = $('#scope').value; if (scope === 'group' && !S.group) return toast('เลือกกลุ่มด้านบนก่อน หรือเลือก "ทุกกลุ่ม"', true); return withBusy(btn, async () => { const r = await api('adminBoardControl', { op: 'set', scope, groupId: S.group, postUntil: f.postUntil.value, viewUntil: f.viewUntil.value, maxClips: f.maxClips.value }); toast('บันทึกแล้ว (' + r.updated + ' บอร์ด)'); loadAdminTab(); }); },
-  settings: (f, btn) => withBusy(btn, async () => { const s = {}; ['target', 'maxClips', 'adminClipsPerDay', 'maxPostsPerDay', 'postUntil', 'viewUntil', 'proofSimilarity', 'shortNameWarn'].forEach(k => { s[k] = f[k].value; }); const r = await api('adminSaveSettings', { settings: s }); toast(Object.keys(r.changed).length ? 'บันทึกค่าระบบแล้ว' : 'ไม่มีค่าที่เปลี่ยน'); loadAdminTab(); }),
+  settings: (f, btn) => withBusy(btn, async () => { const s = {}; ['target', 'maxClips', 'adminClipsPerDay', 'maxPostsPerDay', 'postUntil', 'viewUntil', 'proofSimilarity', 'shortNameWarn', 'liffId', 'lineChannelId'].forEach(k => { s[k] = f[k].value.trim(); }); const r = await api('adminSaveSettings', { settings: s }); toast(Object.keys(r.changed).length ? 'บันทึกค่าระบบแล้ว' : 'ไม่มีค่าที่เปลี่ยน'); if (r.changed.liffId != null) { CFG.liffId = r.settings.liffId; localStorage.setItem(CFG_KEY, JSON.stringify(CFG)); } loadAdminTab(); }),
   delBoard: (f, btn) => withBusy(btn, async () => { const r = await api('adminDeleteBoard', { boardId: f.dataset.b, confirm: f.confirm.value.trim() }); toast('ลบบอร์ดแล้ว (' + r.clipsRemoved + ' คลิป)'); closeModal(); loadAdminTab(); }),
   adjust: (f, btn) => withBusy(btn, async () => { await api('adminAdjust', { videoId: S.video, date: S.date, delta: Number(f.delta.value), reason: f.reason.value.trim() }); toast('บันทึกการปรับยอดแล้ว'); loadAdminTab(); }),
   mq: f => { S.mq = f.q.value.trim(); loadAdminTab(); },

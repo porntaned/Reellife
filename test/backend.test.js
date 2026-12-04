@@ -104,11 +104,19 @@ t('สมัครผ่านโค้ดเชิญ ได้รหัส RM-
 t('ตรวจชื่อผู้ใช้/รหัสผ่าน/ชื่อซ้ำ/โค้ดผิด', () => {
   const code = ctx.groups[0].inviteCode;
   bad(env.call('register', { code, username: 'ab', password: 'password1' }), /4–20/);
-  bad(env.call('register', { code, username: 'Bad Name', password: 'password1' }), /a-z/);
+  bad(env.call('register', { code, username: 'Bad Name', password: 'password1' }), /ภาษาอังกฤษ/);
   bad(env.call('register', { code, username: 'carol', password: 'short' }), /8 ตัว/);
   bad(env.call('register', { code, username: 'alice_01', password: 'password1' }), /มีคนใช้แล้ว/);
   bad(env.call('register', { code: 'ZZZZZZ', username: 'dave1', password: 'password1' }), /โค้ดเชิญ/);
   ok(env.call('inviteInfo', { code }));
+});
+
+t('ชื่อผู้ใช้ง่ายๆ แบบ Test1 / รหัส 23456789 ได้ ล็อกอินไม่ต้องตรงตัวพิมพ์', () => {
+  const r = ok(env.call('register', { code: ctx.groups[0].inviteCode, username: 'Test1', password: '23456789' }));
+  assert.strictEqual(r.me.username, 'Test1');
+  bad(env.call('register', { code: ctx.groups[0].inviteCode, username: 'test1', password: '23456789' }), /มีคนใช้แล้ว/);
+  ok(env.call('login', { login: 'test1', password: '23456789' }));
+  ok(env.call('login', { login: 'TEST1', password: '23456789' }));
 });
 
 t('อนุมัติพร้อมเปลี่ยนกลุ่ม → ออกรหัสใหม่ในกลุ่มนั้นทันที', () => {

@@ -182,9 +182,9 @@ def run_device(p, dname, opts):
         code = info['groups'][3]['inviteCode']
         page.goto(BASE + '/index.html?api=' + API + '&join=' + code)
         expect(page.get_by_role('heading', name='สมัครเข้า กลุ่ม 4')).to_be_visible()
-        page.fill('input[name=username]', 'newbie_' + dname[:3]); page.fill('input[name=p1]', 'password1'); page.fill('input[name=p2]', 'password9')
+        page.fill('input[name=username]', 'Newbie' + dname[:3].upper()); page.fill('input[name=p1]', '23456789'); page.fill('input[name=p2]', '23456780')
         page.get_by_role('button', name='สมัครสมาชิก').click(); toast_has('ไม่ตรงกัน')
-        page.fill('input[name=p2]', 'password1')
+        page.fill('input[name=p2]', '23456789')
         page.get_by_role('button', name='สมัครสมาชิก').click()
         expect(page.locator('#newId')).to_have_text('RM-04-00001')
         no_hscroll('registered'); shot('06-registered')

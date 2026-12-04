@@ -597,9 +597,10 @@ const HANDLERS = {
 
   register: (_, b) => {
     const code = String(b.code || '').toUpperCase().trim();
-    const username = String(b.username || '').trim().toLowerCase();
+    const display = String(b.username || '').trim();
+    const username = display.toLowerCase();
     const pw = String(b.password || '');
-    if (!validUsername_(username)) err_('ชื่อผู้ใช้ต้องเป็น a-z 0-9 _ ยาว 4–20 ตัว');
+    if (!validUsername_(username)) err_('ชื่อผู้ใช้ใช้ได้เฉพาะตัวอักษรภาษาอังกฤษ ตัวเลข หรือ _ ยาว 4–20 ตัว');
     if (pw.length < 8) err_('รหัสผ่านต้องมีอย่างน้อย 8 ตัว');
     return withLock_(() => {
       const g = readAll_('Groups').find(x => x.inviteCode === code && x.status === 'active');
@@ -607,7 +608,7 @@ const HANDLERS = {
       if (members_().some(m => m.username === username && m.status !== 'rejected')) err_('ชื่อผู้ใช้นี้มีคนใช้แล้ว');
       const salt = newSalt_();
       const m = {
-        uid: nextUid_(), memberId: nextMemberId_(g.groupId), username: username, displayName: username,
+        uid: nextUid_(), memberId: nextMemberId_(g.groupId), username: username, displayName: display,
         passHash: hashPw_(pw, salt), salt: salt, role: 'member', status: 'pending', groupId: g.groupId,
         requestedGroupId: '', pendingGroupId: '', pendingFrom: '', mustChange: '', failCount: '0', lockUntil: '',
         createdAt: ts_(), approvedAt: '', idHistory: '', notice: '', signupGroupId: g.groupId,

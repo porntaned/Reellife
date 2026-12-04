@@ -323,8 +323,8 @@ async function renderJoin(code) {
   <div class="top"><span class="logo">Reellife</span></div>
   <div class="sec"><h1>สมัครเข้า ${esc(info.groupName)}</h1><p class="muted">ตั้งชื่อผู้ใช้และรหัสผ่านเอง ระบบจะออกรหัสประจำตัวให้ทันที</p></div>
   <form class="panel sec" data-form="register" data-code="${esc(code)}">
-    <label class="f"><span>ชื่อผู้ใช้</span><input class="i" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[a-z0-9_]{4,20}" required><div class="hint">a-z ตัวเล็ก, 0-9 และ _ ยาว 4–20 ตัว</div></label>
-    <label class="f"><span>รหัสผ่าน</span><input class="i" type="password" name="p1" minlength="8" autocomplete="new-password" required><div class="hint">อย่างน้อย 8 ตัว ไม่ควรซ้ำกับรหัส Facebook หรือ Shopee</div></label>
+    <label class="f"><span>ชื่อผู้ใช้</span><input class="i" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[A-Za-z0-9_]{4,20}" placeholder="เช่น Test1" required><div class="hint">ตัวอักษรภาษาอังกฤษ ตัวเลข หรือ _ ยาว 4–20 ตัว ตัวพิมพ์เล็กหรือใหญ่ก็ได้ (ตอนล็อกอินไม่ต้องตรงตัวพิมพ์)</div></label>
+    <label class="f"><span>รหัสผ่าน</span><input class="i" type="password" name="p1" minlength="8" autocomplete="new-password" placeholder="เช่น 23456789" required><div class="hint">อย่างน้อย 8 ตัว ใช้ตัวเลขล้วนได้ ไม่ควรซ้ำกับรหัส Facebook หรือ Shopee</div></label>
     <label class="f"><span>พิมพ์รหัสผ่านอีกครั้ง</span><input class="i" type="password" name="p2" minlength="8" autocomplete="new-password" required></label>
     <button class="btn primary block" style="margin-top:18px">สมัครสมาชิก</button>
   </form>`;
@@ -773,8 +773,8 @@ function confirmBox(msg, fn) {
 const FORM = {
   login: (f, btn) => withBusy(btn, async () => { const d = await api('login', { login: f.login.value.trim(), password: f.password.value }); setToken(d.token, d.me); S.tab = 'board'; render(); }),
   register: (f, btn) => withBusy(btn, async () => {
-    const u = f.username.value.trim().toLowerCase();
-    if (!/^[a-z0-9_]{4,20}$/.test(u)) throw new Error('ชื่อผู้ใช้ต้องเป็น a-z 0-9 _ ยาว 4–20 ตัว');
+    const u = f.username.value.trim();
+    if (!/^[A-Za-z0-9_]{4,20}$/.test(u)) throw new Error('ชื่อผู้ใช้ใช้ได้เฉพาะตัวอักษรภาษาอังกฤษ ตัวเลข หรือ _ ยาว 4–20 ตัว');
     if (f.p1.value.length < 8) throw new Error('รหัสผ่านต้องมีอย่างน้อย 8 ตัว');
     if (f.p1.value !== f.p2.value) throw new Error('รหัสผ่านสองช่องไม่ตรงกัน');
     const d = await api('register', { code: f.dataset.code, username: u, password: f.p1.value });

@@ -471,7 +471,7 @@ function drawBoard() {
     head = switcher + `<div class="hero"><span class="star" aria-hidden="true">✦</span>
       <h2>${esc(cb.name)}</h2><p class="muted small" style="margin:2px 0 0">${esc(cb.groupName)} · ${cb.members}/${cb.cap} คน</p>
       <div class="meter" style="margin-top:14px"><div class="big" aria-label="ดูแล้ว ${pr.viewed} จาก ${pr.target}">${pr.viewed}<small>/${pr.target}</small></div>
-      <div class="small muted" style="padding-bottom:6px">${done ? '<span class="ok">ดูคลิปเพื่อนครบแล้ว</span>' : 'ยังไม่ได้ดู ' + pr.missing + ' คลิป'}</div></div>
+      <div class="small muted" id="missText" style="padding-bottom:6px">${done ? '<span class="ok">ดูคลิปเพื่อนครบแล้ว</span>' : 'ยังไม่ได้ดู ' + pr.missing + ' คลิป'}</div></div>
       <div class="bar ${done ? 'done' : ''}"><i style="width:${pct}%"></i></div>
       <p class="small muted" style="margin-top:10px">${cb.canView ? (cb.isToday ? 'ดูได้ถึง ' + esc(cb.viewUntil) + ' น. วันนี้' : 'บอร์ดของพรุ่งนี้ ดูได้ตั้งแต่ตอนนี้ถึง 23:59 น. พรุ่งนี้') : '<span class="bad">หมดเวลาดูบอร์ดนี้แล้ว</span>'}</p></div>
       ${!done && cb.canView ? `<div class="note warnbox sec small">ดูคลิปเพื่อนให้ครบ ${pr.target} คลิป${cb.isToday ? 'ภายใน ' + esc(cb.viewUntil) + ' น.' : 'ภายใน 23:59 น. ของวันที่ ' + esc(cb.dateThai)} จึงจะลงลิงก์ของวันที่ ${esc(nextThai)} ได้ ถ้าไม่ครบจะถูกล็อกการลงลิงก์ <button class="btn sm" style="margin-left:6px" data-act="filterTodo">ดูคลิปที่ยังไม่ดู</button></div>` : ''}
@@ -523,6 +523,8 @@ function updateClipLocal(videoId, patch, date) {
   if (el) el.outerHTML = clipItem(c);
   const big = $('.hero .big'); if (big) big.innerHTML = cb.progress.viewed + '<small>/' + cb.progress.target + '</small>';
   const bar = $('.hero .bar>i'); if (bar) bar.style.width = Math.min(100, Math.round(cb.progress.viewed / Math.max(1, cb.progress.target) * 100)) + '%';
+  const mt = $('#missText'); if (mt) mt.innerHTML = cb.progress.missing ? 'ยังไม่ได้ดู ' + cb.progress.missing + ' คลิป' : '<span class="ok">ดูคลิปเพื่อนครบแล้ว</span>';
+  document.querySelectorAll('[data-act="filter"]').forEach(ch => { const n = ch.querySelector('.n'); if (!n) return; const f = ch.dataset.f; n.textContent = f === 'todo' ? peers.filter(x => !x.clicks).length : f === 'done' ? peers.filter(x => x.clicks).length : n.textContent; });
   if (cb.progress.missing === 0 && peers.length) { toast('ดูคลิปเพื่อนครบแล้ว 🎉'); loadBoard(); }
 }
 

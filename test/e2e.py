@@ -106,6 +106,8 @@ def run_device(p, dname, opts):
         pop.wait_for_url(re.compile(r'facebook\.com/reel/'), timeout=8000)
         pop.close()
         expect(page.locator('.hero .big')).to_contain_text('1/9')
+        expect(page.locator('#missText')).to_have_text('ยังไม่ได้ดู 8 คลิป')
+        expect(page.get_by_role('button', name=re.compile('^ยังไม่ดู'))).to_contain_text('8')
         expect(page.locator('li.clip').nth(1)).to_contain_text('ดูแล้ว 1 ครั้ง')
     step('กดดูคลิป → เปิดแท็บใหม่แล้วใส่ลิงก์ + นับคลิก', open_clip)
 

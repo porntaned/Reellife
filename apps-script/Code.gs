@@ -6,7 +6,7 @@
 
 const SPREADSHEET_ID = '1GDGH09TLaeiMGbo5GJq5rYaokP2R0-BupPWUBycBpwA';
 const TZ = 'Asia/Bangkok';
-const APP_VERSION = '3.0.0';
+const APP_VERSION = '3.0.1';
 const HASH_ITER = 1000;
 const TOKEN_DAYS = 7;
 const MAX_FAIL = 5;
@@ -131,9 +131,20 @@ function sheet_(name) {
   return sh;
 }
 function cols_(name) { return SCHEMA[name]; }
+const DATE_COLS = { date: 1, boardDate: 1, videoDate: 1, pendingFrom: 1, postLockUntil: 1, gateWaive: 1, lastStatsDate: 1 };
+const GROUP_COLS = { groupId: 1, viewerGroupId: 1, signupGroupId: 1, requestedGroupId: 1, pendingGroupId: 1 };
+/** แปลงค่าที่ Sheets อาจแปลงเป็นวันที่/ตัวเลขกลับเป็นข้อความรูปแบบที่ระบบใช้ */
+function cellStr_(col, v) {
+  if (v == null || v === '') return '';
+  if (Object.prototype.toString.call(v) === '[object Date]') {
+    return Utilities.formatDate(v, TZ, DATE_COLS[col] ? 'yyyy-MM-dd' : 'yyyy-MM-dd HH:mm:ss');
+  }
+  if (typeof v === 'number' && GROUP_COLS[col] && v >= 0 && v < 100) return pad_(v, 2);
+  return String(v);
+}
 function rowToObj_(name, arr, rowNo) {
   const c = cols_(name); const o = { _row: rowNo };
-  for (let i = 0; i < c.length; i++) o[c[i]] = arr[i] == null ? '' : String(arr[i]);
+  for (let i = 0; i < c.length; i++) o[c[i]] = cellStr_(c[i], arr[i]);
   return o;
 }
 function objToRow_(name, o) { return cols_(name).map(k => clean_(o[k])); }
@@ -165,7 +176,8 @@ function appendRows_(name, objs) {
   if (objs.length === 1 && !HELD) {
     // ไม่ได้ถือ lock (เช่น บันทึกคลิก) → appendRow ปลอดภัยเมื่อหลายคนเขียนพร้อมกัน
     ensureRows_(sh, last + 50, n);
-    sh.appendRow(objToRow_(name, objs[0]));
+    // ใส่ ' นำหน้าทุกค่า ไม่อย่างนั้น appendRow จะแปลง "06" เป็น 6 และวันที่เป็นค่าวันที่
+    sh.appendRow(objToRow_(name, objs[0]).map(x => (x === '' || x.charAt(0) === "'") ? x : "'" + x));
     forget_(name);
     return;
   }
@@ -180,7 +192,7 @@ function updateObj_(name, o) {
   sheet_(name).getRange(o._row, 1, 1, n).setValues([objToRow_(name, o)]);
   forget_(name);
 }
-function cellDate_(sh, r) { return String(sh.getRange(r, 1).getValue()); }
+function cellDate_(sh, r) { return cellStr_('date', sh.getRange(r, 1).getValue()); }
 /** แถวแรกที่ date >= d (ถ้าไม่มี คืน last+1) — ชีตต้องเรียงตามวันที่ */
 function firstRowGE_(name, d) {
   const sh = sheet_(name); const last = sh.getLastRow(); if (last < 2) return 2;
@@ -1526,9 +1538,26 @@ function ensureSheets_() {
   return report;
 }
 
+/** ซ่อมช่องที่ถูก Sheets แปลงเป็นตัวเลข/วันที่ ให้กลับเป็นข้อความ (รันซ้ำได้) */
+function repairSheets_() {
+  const out = [];
+  Object.keys(SCHEMA).forEach(name => {
+    const sh = ss_().getSheetByName(name); if (!sh) return;
+    const last = sh.getLastRow(); if (last < 2) return;
+    const c = cols_(name); const rng = sh.getRange(2, 1, last - 1, c.length);
+    const vals = rng.getValues(); let n = 0;
+    const fixed = vals.map(r => r.map((v, j) => {
+      if (typeof v === 'string' || v === '' || v == null) return v == null ? '' : clean_(v);
+      n++; return "'" + cellStr_(c[j], v);
+    }));
+    if (n) { rng.setNumberFormat('@'); rng.setValues(fixed); out.push('ซ่อม ' + name + ' ' + n + ' ช่อง'); }
+  });
+  return out;
+}
+
 function setup() {
   MEMO = {};
-  const report = ensureSheets_();
+  const report = ensureSheets_().concat(repairSheets_());
   const lock = LockService.getScriptLock(); lock.waitLock(30000); HELD = true;
   let tmp = '';
   try {

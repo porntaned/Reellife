@@ -53,7 +53,8 @@ function createEnv(opts = {}) {
     _get(r, c) { this.reads++; return this._data.get(r + ':' + c); }
     _set(r, c, v) {
       if (v === null || v === undefined) v = '';
-      if (typeof v === 'string' && v.startsWith("'")) v = v.slice(1); // Sheets ตัด ' นำหน้า
+      if (v instanceof RealDate || typeof v === 'number') { /* ค่าที่แปลงแล้ว */ }
+      else if (typeof v === 'string' && v.startsWith("'")) v = v.slice(1); // Sheets ตัด ' นำหน้า
       else if (typeof v === 'string' && v.startsWith('=')) throw new Error('formula written: ' + v);
       else if (typeof v === 'string' && this._fmt.get(r + ':' + c) !== '@') {
         // ไม่ได้ตั้งเป็นข้อความ → Sheets แปลงตัวเลข/วันที่
@@ -88,7 +89,14 @@ function createEnv(opts = {}) {
     appendRow(arr) {
       const r = this.getLastRow() + 1;
       if (r > this._maxRows) { this._maxRows = r; this.appendedBeyond = (this.appendedBeyond || 0) + 1; }
-      arr.forEach((v, j) => this._set(r, j + 1, v));
+      arr.forEach((v, j) => {
+        // appendRow แปลงค่าเหมือนพิมพ์เอง: "06" → 6, "2026-12-06" → วันที่ (เว้นแต่มี ' นำหน้า)
+        if (typeof v === 'string' && !v.startsWith("'")) {
+          if (/^-?\d+(\.\d+)?$/.test(v)) v = Number(v);
+          else if (/^\d{4}-\d{2}-\d{2}( \d{2}:\d{2}(:\d{2})?)?$/.test(v)) v = new RealDate((v.length === 10 ? v + 'T00:00:00' : v.replace(' ', 'T')) + '+07:00');
+        }
+        this._set(r, j + 1, v);
+      });
       this.appends = (this.appends || 0) + 1;
     }
     setFrozenRows(n) { this.frozen = n; }

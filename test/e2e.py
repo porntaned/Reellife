@@ -347,6 +347,15 @@ def run_device(p, dname, opts):
         page.get_by_role('button', name=re.compile('บอร์ดพรุ่งนี้')).click()
         expect(page.locator('.hero h2')).to_contain_text('06/12/2569')
         no_hscroll('two boards'); shot('15-two-boards')
+        # แอดมินกด "บอร์ดพรุ่งนี้" แล้วเห็นลิงก์ที่ลงหลัง 18:00
+        page.locator('.tabbar').get_by_role('button', name='บัญชี').click(); page.get_by_role('button', name='ออกจากระบบ').click()
+        page.fill('input[name=login]', 'Supporter'); page.fill('input[name=password]', 'adminpass123'); page.get_by_role('button', name='เข้าสู่ระบบ', exact=True).click()
+        page.locator('.atop').get_by_role('tab', name=re.compile('^บอร์ด$')).click()
+        expect(page.locator('#main')).not_to_contain_text('ลิงก์ของพรุ่งนี้ ลงหลังหกโมงเย็น')
+        page.locator('.atop').get_by_role('button', name=re.compile('บอร์ดพรุ่งนี้')).click()
+        expect(page.locator('#main')).to_contain_text('ลิงก์ของพรุ่งนี้ ลงหลังหกโมงเย็น')
+        shot('15b-admin-tomorrow')
+        page.locator('.atop').get_by_role('tab', name='บัญชี').click(); page.get_by_role('button', name='ออกจากระบบ').click()
     step('หลัง 18:00: ต้องดูบอร์ดวันนี้ครบก่อน → ลงลิงก์ของพรุ่งนี้ → เห็น 2 บอร์ด', after_six)
 
     def lock_unlock():

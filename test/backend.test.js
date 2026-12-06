@@ -68,6 +68,17 @@ t('อัปเกรดจากชีตเวอร์ชันเดิม: 
   assert.strictEqual(rows[1][8], '01');
 });
 
+t('setup ซ่อมช่องที่ Sheets แปลงเป็นตัวเลข/วันที่ (ข้อมูลจากเวอร์ชันก่อน)', () => {
+  const env = createEnv(); boot(env);
+  const sh = env.main.getSheetByName('Visits');
+  sh.appendRow(['2026-12-06', '2026-12-06 20:55:19', 'U000003', '06']); // จำลองบั๊กเดิม
+  const raw = sh.rows()[sh.getLastRow() - 1];
+  assert(raw[0] instanceof Date || typeof raw[0] === 'object'); assert.strictEqual(raw[3], 6);
+  const out = env.run('setup()');
+  assert.match(out.join(), /ซ่อม Visits/);
+  assert.deepStrictEqual(sh.rows()[sh.getLastRow() - 1], ['2026-12-06', '2026-12-06 20:55:19', 'U000003', '06']);
+});
+
 t('setup ปฏิเสธถ้าคอลัมน์ถูกสลับ (กันข้อมูลเพี้ยน)', () => {
   const env = createEnv();
   const sh = env.main.insertSheet('Groups');

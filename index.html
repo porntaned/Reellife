@@ -639,6 +639,7 @@ async function renderAdmin() {
   app().innerHTML = `<div class="atop"><div class="top" style="margin:0"><span class="logo">Reellife แอดมิน</span><span class="idpill">Supporter</span></div>
     <div class="filters"><select class="i" data-input="group" aria-label="เลือกกลุ่ม"><option value="">ทุกกลุ่ม</option>${GROUPS.filter(g => g.status === 'active').map(g => `<option value="${esc(g.groupId)}" ${S.group === g.groupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>
     <input class="i" type="date" data-input="date" value="${esc(S.date)}" aria-label="เลือกวันที่"></div>
+    <div class="chips" style="padding-bottom:2px">${[[S.today, 'บอร์ดวันนี้'], [addDay(S.today, 1), 'บอร์ดพรุ่งนี้']].map(x => `<button class="chip ${S.date === x[0] ? 'on' : ''}" data-act="pickDate" data-d="${esc(x[0])}">${x[1]} ${esc(thai(x[0]).slice(0, 5))}</button>`).join('')}</div>
     <div class="chips" role="tablist">${ATABS.map(t => `<button class="chip ${S.atab === t[0] ? 'on' : ''}" role="tab" aria-selected="${S.atab === t[0]}" data-act="atab" data-tab="${t[0]}">${t[1]}<span class="n" data-badge="${t[0]}"></span></button>`).join('')}</div></div>
     <div id="main"><div class="loading">กำลังโหลด…</div></div>`;
   loadAdminTab();
@@ -674,7 +675,7 @@ async function aBoards() {
   const d = await api('adminBoards', { date: S.date, groupId: S.group });
   M().innerHTML = `<h1>บอร์ด ${esc(d.dateThai)}</h1>
   ${d.adminClips.length ? `<div class="sec"><h3>คลิป Supporter (ขึ้นทุกบอร์ด)</h3>${clipTable(d.adminClips)}</div>` : ''}
-  ${d.boards.length ? d.boards.map(b => `<div class="sec"><div class="row" style="justify-content:space-between"><h3>${esc(b.groupName)} · ${esc(b.name)}</h3><span class="small muted">${b.clips.filter(c => !c.isAdmin && c.status !== 'deleted').length}/${b.cap} คลิป · สมาชิกบ้าน ${b.members} คน · ลง ${esc(b.postUntil)} ดู ${esc(b.viewUntil)}${b.closed ? ' · <span class="bad">ปิดอยู่</span>' : ''}</span></div>${clipTable(b.clips)}</div>`).join('') : '<div class="empty">ไม่มีบอร์ดของวันที่นี้</div>'}`;
+  ${d.boards.length ? d.boards.map(b => `<div class="sec"><div class="row" style="justify-content:space-between"><h3>${esc(b.groupName)} · ${esc(b.name)}</h3><span class="small muted">${b.members}/${b.cap} คน · ${b.clips.filter(c => !c.isAdmin && c.status !== 'deleted').length} ลิงก์ · ดูได้ถึง ${esc(b.viewUntil)} น.${b.closed ? ' · <span class="bad">ปิดรับลิงก์</span>' : ''}</span></div>${clipTable(b.clips)}</div>`).join('') : '<div class="empty">ไม่มีบอร์ดของวันที่นี้</div>'}`;
 }
 function clipTable(cl) {
   if (!cl.length) return '<div class="empty small">ยังไม่มีคลิป</div>';
@@ -843,6 +844,7 @@ const ACT = {
   recheck: el => withBusy(el, async () => { const d = await api('me'); S.me = d.me; if (S.me.status === 'pending') toast('ยังรออนุมัติ'); render(); }),
   dismissNotice: el => withBusy(el, async () => { await api('dismissNotice'); S.me.notice = ''; const n = el.closest('.note'); if (n) n.remove(); }),
   editMine: el => editMine(el.dataset.v),
+  pickDate: el => { S.date = el.dataset.d; S.video = null; const di = $('[data-input="date"]'); if (di) di.value = S.date; document.querySelectorAll('[data-act="pickDate"]').forEach(c => c.classList.toggle('on', c === el)); loadAdminTab(); },
   bdate: el => { S.bdate = el.dataset.d; S.page = 1; drawBoard(); },
   filterTodo: () => { S.filter = 'todo'; S.page = 1; drawBoard(); const l = $('#cliplist'); if (l) l.scrollIntoView({ behavior: 'smooth' }); },
   goTodo: el => { S.tab = 'board'; S.bdate = el.dataset.d; S.filter = 'todo'; S.page = 1; renderMember(); },
@@ -948,7 +950,7 @@ document.addEventListener('input', ev => {
 document.addEventListener('change', ev => {
   const el = ev.target;
   if (el.dataset.input === 'group') { S.group = el.value; loadAdminTab(); }
-  if (el.dataset.input === 'date') { S.date = el.value || S.today; S.video = null; loadAdminTab(); }
+  if (el.dataset.input === 'date') { S.date = el.value || S.today; S.video = null; document.querySelectorAll('[data-act="pickDate"]').forEach(c => c.classList.toggle('on', c.dataset.d === S.date)); loadAdminTab(); }
 });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && $('#layer').innerHTML) closeModal(); });
 window.addEventListener('pageshow', ev => { if (ev.persisted && S.me && S.me.role === 'member' && S.tab === 'board') loadBoard(); });

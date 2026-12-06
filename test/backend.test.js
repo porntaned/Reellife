@@ -498,11 +498,32 @@ t('ปิดรับ/เปิดรับลิงก์ชั่วครา�
 
 console.log('\n[งานรายวัน / ล็อก 5 วัน / ย้ายกลุ่ม]');
 const mover = g1[45];
-t('ขอย้าย → แอดมินย้าย มีผลวันถัดไป', () => {
+t('ย้ายกลุ่มทันที: ลิงก์ที่ลงแล้วอยู่บอร์ดเดิม / สิทธิ์ไม่รีเซ็ต / รหัสใหม่ทันที', () => {
   ok(E.call('requestMove', { groupId: '04' }, mover.token));
+  const before = ok(E.call('board', {}, mover.token));
+  const posted = before.post.count;
   const r = ok(E.call('adminMoveMember', { uid: mover.uid, groupId: '04' }, C.admTok));
-  assert.strictEqual(r.member.groupId, '01'); assert.strictEqual(r.member.pendingFrom, '2026-12-07');
+  assert.strictEqual(r.member.groupId, '04'); assert.match(r.member.memberId, /^RM-04-/);
+  const b = ok(E.call('board', {}, mover.token)); // token เดิมยังใช้ได้
+  assert.strictEqual(b.me.groupId, '04'); assert.match(b.me.notice, /รหัสประจำตัวใหม่/);
+  assert.strictEqual(b.post.count, posted); // ไม่รีเซ็ตสิทธิ์
+  if (posted) assert.strictEqual(b.boards.find(x => x.date === b.post.date).groupName, 'กลุ่ม 1'); // ยังอยู่บอร์ดเดิม
+  bad(E.call('login', { login: mover.memberId, password: 'password1' }));
+  ok(E.call('login', { login: r.member.memberId, password: 'password1' }));
+  mover.newId = r.member.memberId;
 });
+
+t('ลงไป 1 ลิงก์แล้วถูกย้าย → ลิงก์ที่ 2 ยังเข้าบอร์ดเดิม และลงได้รวมแค่ 2', () => {
+  const m = g2[1];
+  const b0 = ok(E.call('board', {}, m.token)); assert.strictEqual(b0.post.count, 1);
+  const oldBoard = b0.myPosts[0].boardName;
+  ok(E.call('adminMoveMember', { uid: m.uid, groupId: '05' }, C.admTok));
+  const r = post(m); assert.strictEqual(r.boardName, oldBoard); assert.strictEqual(r.groupName, 'กลุ่ม 2');
+  bad(E.call('postClip', { url: fb(), productName: 'ลิงก์ที่สาม ยาวพอ' }, m.token), /ครบ 2 ลิงก์/);
+  const day = ok(E.call('adminMembersToday', { date: D2 }, C.admTok)).rows.find(x => x.uid === m.uid);
+  assert.strictEqual(day.groupId, '02'); // ผลของวันนี้นับตามบอร์ดเดิม
+});
+
 
 t('dailyJob: สรุปวันก่อน + ล็อกคนดูไม่ครบ 5 วัน + ย้ายกลุ่ม', () => {
   // ปล่อย job ของ D2 00:05 ที่ยังไม่ได้รัน (สรุป D1)
@@ -552,10 +573,7 @@ t('archive: คลิกเก่ากว่า 3 วันย้ายไป�
   assert(ok(E.call('myHistory', {}, tok)).days.some(d => d.date === D1));
 });
 
-t('ย้ายกลุ่มมีผลแล้ว: รหัสใหม่ / รหัสเดิมใช้ไม่ได้ / DailyStats ยังเป็นกลุ่มเดิม', () => {
-  const tok = ok(E.call('login', { login: mover.username, password: 'password1' }));
-  assert.strictEqual(tok.me.groupId, '04'); assert.match(tok.me.memberId, /^RM-04-/);
-  bad(E.call('login', { login: mover.memberId, password: 'password1' }));
+t('หลังย้าย: DailyStats วันที่ลงลิงก์ในบอร์ดเดิมยังนับเป็นกลุ่มเดิม', () => {
   const row = E.main.getSheetByName('DailyStats').rows().find(r => r[1] === mover.uid && r[0] === D1);
   assert.strictEqual(row[3], '01');
 });

@@ -6,7 +6,7 @@
 
 const SPREADSHEET_ID = '1GDGH09TLaeiMGbo5GJq5rYaokP2R0-BupPWUBycBpwA';
 const TZ = 'Asia/Bangkok';
-const APP_VERSION = '3.0.1';
+const APP_VERSION = '3.1.0';
 const HASH_ITER = 1000;
 const TOKEN_DAYS = 7;
 const MAX_FAIL = 5;
@@ -1219,6 +1219,7 @@ const HANDLERS = {
     return { member: publicMember_(m), postDate: pd, postDateThai: thaiDate_(pd) };
   }),
 
+  /** ย้ายกลุ่มทันที: ลิงก์ที่ลงแล้วอยู่บอร์ดเดิม สิทธิ์ลงลิงก์ของวันนั้นไม่รีเซ็ต */
   adminMoveMember: (me, b) => withLock_(() => {
     const m = memberByUid_(String(b.uid || ''), true);
     if (!m || m.role !== 'member') err_('ไม่พบสมาชิก');
@@ -1226,15 +1227,16 @@ const HANDLERS = {
     if (gid === '') { m.pendingGroupId = ''; m.pendingFrom = ''; saveMember_(m); return { member: publicMember_(m), cancelled: true }; }
     if (!group_(gid)) err_('ไม่พบกลุ่ม');
     if (gid === m.groupId) err_('สมาชิกอยู่กลุ่มนี้อยู่แล้ว');
-    if (!m.groupId) {
-      m.groupId = gid; m.memberId = nextMemberId_(gid);
-    } else {
-      m.pendingGroupId = gid; m.pendingFrom = addDays_(today_(), 1);
-    }
-    m.requestedGroupId = '';
-    saveMember_(m);
-    logBoard_(me.memberId, 'moveMember', { uid: m.uid, to: gid, from: m.pendingFrom });
-    return { member: publicMember_(m) };
+    const old = m.memberId; const oldGroup = m.groupId;
+    m.groupId = gid; m.memberId = nextMemberId_(gid);
+    if (old) m.idHistory = (m.idHistory ? m.idHistory + ',' : '') + old;
+    m.pendingGroupId = ''; m.pendingFrom = ''; m.requestedGroupId = '';
+    const X = postDate_(); const hb = homeBoardId_(X, m.uid);
+    m.notice = 'คุณถูกย้ายไป ' + groupName_(gid) + ' แล้ว รหัสประจำตัวใหม่: ' + m.memberId + (old ? ' (รหัสเดิม ' + old + ' ใช้ไม่ได้แล้ว)' : '') +
+      (hb ? ' ลิงก์ที่ลงไว้แล้วยังอยู่บอร์ดเดิม ลิงก์ถัดไปของวันที่ ' + thaiDate_(X) + ' จะอยู่บอร์ดเดิมด้วย' : '');
+    saveMember_(m); revokeSessionsCacheOnly_(m.uid);
+    logBoard_(me.memberId, 'moveMember', { uid: m.uid, from: oldGroup, to: gid, oldId: old, newId: m.memberId });
+    return { member: publicMember_(m), keptBoard: !!hb };
   }),
 
   adminResetPassword: (me, b) => withLock_(() => {
@@ -1361,6 +1363,8 @@ const HANDLERS = {
   },
 };
 
+/** ไม่ทำอะไรกับ session (สมาชิกยังล็อกอินอยู่ได้) แค่ล้าง cache ข้อมูลสมาชิก */
+function revokeSessionsCacheOnly_(uid) { cache_().remove('u:' + uid); }
 /** ยืนยัน ID token กับ LINE แล้วคืน { sub, name } */
 function verifyLine_(idToken) {
   const ch = getSetting_('lineChannelId');

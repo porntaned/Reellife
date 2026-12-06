@@ -284,7 +284,7 @@ def run_device(p, dname, opts):
         page.get_by_role('button', name='รีเซ็ตรหัส').click(); page.get_by_role('button', name='ยืนยัน').click()
         expect(page.locator('#tmpPw')).to_have_text(re.compile(r'^[a-z0-9]{8}$'))
         page.locator('.modal').get_by_role('button', name='ปิด').click()
-        page.select_option('[id^=mv-]', '05'); page.get_by_role('button', name='ย้าย', exact=True).click(); toast_has('จะย้ายไป กลุ่ม 5')
+        page.select_option('[id^=mv-]', '05'); page.get_by_role('button', name='ย้าย', exact=True).click(); page.get_by_role('button', name='ยืนยัน').click(); toast_has('ย้ายไป กลุ่ม 5 แล้ว รหัสใหม่ RM-05-')
         page.get_by_role('button', name='ระงับ').click(); page.get_by_role('button', name='ยืนยัน').click(); toast_has('ระงับบัญชีแล้ว')
         page.get_by_role('button', name='เปิดบัญชี').click(); toast_has('เปิดบัญชีแล้ว')
         atab('จัดการกลุ่ม')

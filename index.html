@@ -243,7 +243,7 @@ async function withBusy(btn, fn) {
   catch (e) { toast(e.message, true); }
   finally { if (btn && btn.isConnected) btn.classList.remove('busy'); }
 }
-function logoutLocal() { S.token = ''; S.me = null; localStorage.removeItem(TK); }
+function logoutLocal() { S.token = ''; S.me = null; S.board = null; S.boardAt = 0; localStorage.removeItem(TK); }
 function setToken(t, me) { S.token = t; localStorage.setItem(TK, t); S.me = me; }
 
 /* ====== ไอคอน ====== */
@@ -434,12 +434,28 @@ function memberShell(inner) {
   tb.innerHTML = '<div class="in">' + tabs.map(t => `<button data-act="tab" data-tab="${t[0]}" class="${S.tab === t[0] ? 'on' : ''}" aria-current="${S.tab === t[0] ? 'page' : 'false'}">${t[2]}<span>${t[1]}</span></button>`).join('') + '</div>';
 }
 function renderMember() {
-  memberShell('<div class="loading">กำลังโหลด…</div>');
+  memberShell(boardFresh() && (S.tab === 'board' || S.tab === 'post') ? '' : '<div class="loading">กำลังโหลด…</div>');
   ({ board: loadBoard, post: loadPost, hist: loadHistory, acc: loadAccount })[S.tab]();
 }
+/* แสดงข้อมูลบอร์ดที่จำไว้ทันที (ไม่เกิน 3 นาที) แล้วโหลดของใหม่เบื้องหลัง */
+function boardFresh() { return !!S.board && Date.now() - (S.boardAt || 0) < 180000; }
+function staleBoard() { S.boardAt = 0; }
+function userBusy() {
+  const a = document.activeElement; if ($('#layer .modal')) return true;
+  if (a && a.closest && a.closest('#main') && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return true;
+  return [...document.querySelectorAll('#main input.i, #main textarea.i')].some(x => x.value);
+}
+async function withBoard(draw) {
+  const seq = S.bseq = (S.bseq || 0) + 1; const tab = S.tab; const had = boardFresh();
+  if (had) draw();
+  const d = await api('board');
+  if (seq !== S.bseq || S.tab !== tab) return;
+  S.board = d; S.boardAt = Date.now(); S.me = d.me;
+  if (!had || !userBusy()) draw();
+}
 async function loadBoard() {
-  try { S.board = await api('board'); S.me = S.board.me; drawBoard(); }
-  catch (e) { if ($('#main')) $('#main').innerHTML = `<div class="panel">${esc(e.message)}<div style="margin-top:12px"><button class="btn" data-act="tab" data-tab="board">ลองอีกครั้ง</button></div></div>`; }
+  try { await withBoard(drawBoard); }
+  catch (e) { if (boardFresh() && $('#main') && $('#main').innerHTML) return; if ($('#main')) $('#main').innerHTML = `<div class="panel">${esc(e.message)}<div style="margin-top:12px"><button class="btn" data-act="tab" data-tab="board">ลองอีกครั้ง</button></div></div>`; }
 }
 function noticeBox() {
   return S.me.notice ? `<div class="note warnbox sec"><p>${esc(S.me.notice)}</p><button class="btn sm" data-act="dismissNotice">รับทราบ</button></div>` : '';
@@ -538,7 +554,7 @@ function updateClipLocal(videoId, patch, date) {
   const bar = $('.hero .bar>i'); if (bar) bar.style.width = Math.min(100, Math.round(cb.progress.viewed / Math.max(1, cb.progress.target) * 100)) + '%';
   const mt = $('#missText'); if (mt) mt.innerHTML = cb.progress.missing ? 'ยังไม่ได้ดู ' + cb.progress.missing + ' คลิป' : '<span class="ok">ดูคลิปเพื่อนครบแล้ว</span>';
   document.querySelectorAll('[data-act="filter"]').forEach(ch => { const n = ch.querySelector('.n'); if (!n) return; const f = ch.dataset.f; n.textContent = f === 'todo' ? cb.clips.filter(x => !x.clicks).length : f === 'done' ? cb.clips.filter(x => x.clicks).length : n.textContent; });
-  if (cb.progress.missing === 0 && peers.length) { toast('ดูคลิปเพื่อนครบแล้ว 🎉'); loadBoard(); }
+  if (cb.progress.missing === 0 && peers.length) { toast('ดูคลิปเพื่อนครบแล้ว 🎉'); staleBoard(); loadBoard(); }
 }
 
 function openClip(btn) {
@@ -568,8 +584,8 @@ async function copyLink(btn) {
 
 /* ---- ลงลิงก์ ---- */
 async function loadPost() {
-  try { S.board = await api('board'); S.me = S.board.me; drawPost(); }
-  catch (e) { $('#main').innerHTML = `<div class="panel">${esc(e.message)}</div>`; }
+  try { await withBoard(drawPost); }
+  catch (e) { if (boardFresh() && $('#main') && $('#main').innerHTML) return; $('#main').innerHTML = `<div class="panel">${esc(e.message)}</div>`; }
 }
 function drawPost() {
   const b = S.board; const p = b.post; const m = $('#main'); if (!m) return;
@@ -922,13 +938,13 @@ const FORM = {
     const d = await api('postClip', { url: f.url.value.trim(), productName: f.productName.value.trim() });
     toast('ส่งลิงก์แล้ว: ' + d.boardName);
     if (d.warning) setTimeout(() => toast(d.warning, true), 300);
-    S.bdate = d.date; S.tab = d.slot === '1' ? 'board' : 'post'; renderMember();
+    S.bdate = d.date; S.tab = d.slot === '1' ? 'board' : 'post'; staleBoard(); renderMember();
   }),
   editMine: (f, btn) => withBusy(btn, async () => {
     const p = S.board.myPosts.find(x => x.videoId === f.dataset.v);
     const data = { videoId: f.dataset.v, date: f.dataset.d, productName: f.productName.value.trim() };
     if (!f.url.disabled && f.url.value.trim() !== p.url) data.url = f.url.value.trim();
-    await api('editClip', data); toast('บันทึกการแก้ไขแล้ว'); closeModal(); loadPost();
+    await api('editClip', data); toast('บันทึกการแก้ไขแล้ว'); closeModal(); staleBoard(); loadPost();
   }),
   proof: (f, btn) => withBusy(btn, async () => { const d = await api('submitProof', { videoId: f.dataset.v, text: f.text.value.trim() }); toast('หลักฐาน: ' + d.label, d.status === 'pending'); updateClipLocal(f.dataset.v, { proof: d.status }); }),
   adminPost: (f, btn) => withBusy(btn, async () => { const d = await api('adminPost', { url: f.url.value.trim(), productName: f.productName.value.trim(), groupId: f.groupId.value, date: f.date.value }); toast('ลงคลิปแล้ว: ' + d.scope + ' · วันที่ ' + d.dateThai); loadAdminTab(); }),
@@ -969,7 +985,7 @@ document.addEventListener('change', ev => {
   if (el.dataset.input === 'date') { S.date = el.value || S.today; S.video = null; document.querySelectorAll('[data-act="pickDate"]').forEach(c => c.classList.toggle('on', c.dataset.d === S.date)); loadAdminTab(); }
 });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && $('#layer').innerHTML) closeModal(); });
-window.addEventListener('pageshow', ev => { if (ev.persisted && S.me && S.me.role === 'member' && S.tab === 'board') loadBoard(); });
+window.addEventListener('pageshow', ev => { if (ev.persisted && S.me && S.me.role === 'member' && S.tab === 'board') { staleBoard(); loadBoard(); } });
 
 boot();
 </script>

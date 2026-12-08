@@ -395,8 +395,12 @@ t('ส่งหลักฐาน: ต้องกดดูก่อน / ผ่
   assert.strictEqual(ok(E.call('submitProof', { videoId: b2.videoId, text: 'ไม่ตรงกันเลยสักนิด zzzz' }, m.token)).status, 'pending');
   const q = ok(E.call('adminProofs', {}, C.admTok)).items;
   assert.strictEqual(q.length, 1); assert.strictEqual(q[0].expected, b2.productName);
+  const st = () => ok(E.call('board', {}, m.token)).boards[0].clips.find(c => c.videoId === b2.videoId).proof;
+  assert.strictEqual(st(), 'pending');
   ok(E.call('adminDecideProof', { proofId: q[0].proofId, approve: false }, C.admTok));
+  assert.strictEqual(st(), 'rejected', 'บอร์ดเห็นผลตัดสินทันที (cache หลักฐาน)');
   assert.strictEqual(ok(E.call('submitProof', { videoId: b2.videoId, text: b2.productName }, m.token)).status, 'auto');
+  assert.strictEqual(st(), 'auto');
 });
 
 console.log('\n[สรุปผล & แอดมิน]');
@@ -500,9 +504,12 @@ t('บอร์ดวันนี้ดูได้ถึง 23:59 แล้ว�
 
 t('ปิดรับ/เปิดรับลิงก์ชั่วคราว และแก้จำนวนคนต่อบอร์ด', () => {
   E.bkk(D2, '09:00');
+  ok(E.call('board', {}, g2[1].token));
   ok(E.call('adminBoardControl', { op: 'close', scope: 'group', groupId: '02' }, C.admTok));
+  assert.strictEqual(ok(E.call('board', {}, g2[1].token)).post.open, false, 'บอร์ดเห็นการปิดทันที (cache บอร์ด)');
   bad(E.call('postClip', { url: fb(), productName: 'ลองตอนปิด สินค้า' }, g2[1].token), /ปิดรับลิงก์/);
   ok(E.call('adminBoardControl', { op: 'reopen', scope: 'group', groupId: '02' }, C.admTok));
+  assert.strictEqual(ok(E.call('board', {}, g2[1].token)).post.open, true);
   ok(E.call('postClip', { url: fb(), productName: 'เปิดแล้ว สินค้า' }, g2[1].token));
   const r = ok(E.call('adminBoardControl', { op: 'set', scope: 'all', maxMembers: 60 }, C.admTok));
   assert(r.boards.every(x => x.maxMembers === '60'));
@@ -589,6 +596,18 @@ t('archive: คลิกเก่ากว่า 3 วันย้ายไป�
 t('หลังย้าย: DailyStats วันที่ลงลิงก์ในบอร์ดเดิมยังนับเป็นกลุ่มเดิม', () => {
   const row = E.main.getSheetByName('DailyStats').rows().find(r => r[1] === mover.uid && r[0] === D1);
   assert.strictEqual(row[3], '01');
+});
+
+t('cache คลิป: คลิปที่เพื่อนเพิ่งลงเห็นทันที และ cache หายก็อ่านจากชีตได้ถูกต้อง', () => {
+  E.bkk('2026-12-11', '10:00');
+  const a = g1[50], b = g1[51];
+  ok(E.call('postClip', { url: fb(), productName: 'cache ทดสอบ เอ' }, a.token));
+  ok(E.call('board', {}, b.token));
+  const v = ok(E.call('postClip', { url: fb(), productName: 'cache ทดสอบ บี' }, b.token));
+  const seen = () => ok(E.call('board', {}, a.token)).boards[0].clips.some(c => c.videoId === v.videoId);
+  assert(seen(), 'เห็นคลิปใหม่จาก cache');
+  E.cache.clear && E.cache.clear();
+  assert(seen(), 'cache หาย อ่านจากชีต');
 });
 
 t('ข้อมูลทุกช่องยังเป็นข้อความ', () => {

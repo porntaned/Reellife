@@ -6,7 +6,7 @@
 
 const SPREADSHEET_ID = '1GDGH09TLaeiMGbo5GJq5rYaokP2R0-BupPWUBycBpwA';
 const TZ = 'Asia/Bangkok';
-const APP_VERSION = '3.2.0';
+const APP_VERSION = '3.3.0';
 const HASH_ITER = 1000;
 const TOKEN_DAYS = 7;
 const MAX_FAIL = 5;
@@ -274,7 +274,7 @@ function memberByUid_(uid, fresh) {
     if (c) { try { return JSON.parse(c); } catch (e) { /* อ่านใหม่ */ } }
   }
   const m = members_().find(x => x.uid === uid) || null;
-  if (m) cache_().put('u:' + uid, JSON.stringify(m), 120);
+  if (m) cache_().put('u:' + uid, JSON.stringify(m), 600);
   return m;
 }
 function saveMember_(m) {
@@ -346,7 +346,18 @@ function revokeSessions_(uid, exceptToken) {
 /* ------------------------------------------------------------------ */
 /* บอร์ดและคลิป                                                        */
 /* ------------------------------------------------------------------ */
-function boardsOf_(date) { return dayRows_('Boards', date).filter(b => b.status !== 'deleted'); }
+/** บอร์ดของวัน (cache ร่วมกันทุกคน — การแก้ไขบอร์ดทุกจุดอ่านจากชีตใหม่และ bump เวอร์ชัน) */
+function boardsOf_(date) {
+  const vk = 'bd:' + date + ':' + ver_('boards:' + date) + ':' + getSetting_('archiveVersion');
+  if (MEMO[vk]) return MEMO[vk];
+  let v = getBig_(vk);
+  if (!v) {
+    v = dayRows_('Boards', date).filter(b => b.status !== 'deleted').map(b => { const o = Object.assign({}, b); delete o._row; return o; });
+    putBig_(vk, v, 600);
+  }
+  MEMO[vk] = v; return v;
+}
+function boardsFresh_(date) { forget_('Boards'); return dayRows_('Boards', date).filter(b => b.status !== 'deleted'); }
 /** เวลาตัดรอบ: ก่อนเวลานี้ลงลิงก์ของวันนี้ ตั้งแต่เวลานี้ลงลิงก์ของวันถัดไป */
 function cutoff_() { return getSetting_('postUntil'); }
 /** วันที่ของบอร์ดที่เปิดรับลิงก์ตอนนี้ */
@@ -356,12 +367,12 @@ function vDate_(x) { return x.boardDate || x.date; }
 function ensureBoards_(date) {
   const have = {}; boardsOf_(date).forEach(b => { if (b.boardNo === '1') have[b.groupId] = 1; });
   const add = [];
+  if (groups_().every(g => g.status !== 'active' || have[g.groupId])) return;
   groups_().filter(g => g.status === 'active' && !have[g.groupId]).forEach(g => add.push(newBoardObj_(date, g.groupId, 1, null)));
   if (add.length) {
     const lock = HELD ? null : LockService.getScriptLock(); if (lock) { lock.waitLock(20000); HELD = true; }
     try {
-      forget_('Boards');
-      const have2 = {}; boardsOf_(date).forEach(b => { if (b.boardNo === '1') have2[b.groupId] = 1; });
+      const have2 = {}; boardsFresh_(date).forEach(b => { if (b.boardNo === '1') have2[b.groupId] = 1; });
       const add2 = add.filter(b => !have2[b.groupId]);
       if (add2.length) appendRows_('Boards', add2);
     } finally { if (lock) { HELD = false; lock.releaseLock(); } }
@@ -405,6 +416,15 @@ function dayVideos_(date, fresh) {
   MEMO[vk] = v; return v;
 }
 function videoRow_(date, videoId) { return rowsBetween_('Videos', addDays_(date, -1), date).find(x => x.videoId === videoId && vDate_(x) === date) || null; }
+/** เพิ่มคลิปใหม่ลง cache ทันที (คนอื่นไม่ต้องอ่านชีต Videos ใหม่) — ใช้หลัง appendRows_ ขณะถือ lock */
+function videosAdded_(date, list, v) {
+  const nv = Object.assign({}, v); delete nv._row;
+  const all = list.map(x => { const o = Object.assign({}, x); delete o._row; return o; }).concat([nv]);
+  bump_('vids:' + date); forget_('Videos');
+  Object.keys(MEMO).forEach(k => { if (k.indexOf('vids:') === 0) delete MEMO[k]; });
+  const vk = 'vids:' + date + ':' + ver_('vids:' + date);
+  putBig_(vk, all, 600); MEMO[vk] = all;
+}
 function videosChanged_(date) { bump_('vids:' + date); forget_('Videos'); Object.keys(MEMO).forEach(k => { if (k.indexOf('vids:') === 0) delete MEMO[k]; }); }
 function liveVideos_(date) { return dayVideos_(date).filter(v => v.status === 'active'); }
 /** ลิงก์ของสมาชิกในวันนั้น เรียงตามเวลาที่ลง */
@@ -552,6 +572,11 @@ function recordVisit_(m) {
 /* ------------------------------------------------------------------ */
 /* คำนวณผลรายวัน (ตามวันของบอร์ด)                                      */
 /* ------------------------------------------------------------------ */
+/** ผลรายวันแบบยอมช้าได้ 60 วินาที (สำหรับหน้าสมาชิก ไม่ต้องคำนวณใหม่ทุกครั้งที่มีคนลงลิงก์) */
+function computeDayLoose_(date) {
+  const k = 'dayL:' + date; const hit = getBig_(k); if (hit) return hit;
+  const d = computeDay_(date); putBig_(k, d, 60); return d;
+}
 function computeDay_(date, nocache) {
   const ck = 'day:' + date + ':' + ver_('vids:' + date) + ':' + ver_('boards:' + date);
   if (!nocache) { const hit = getBig_(ck); if (hit) return hit; }
@@ -833,8 +858,8 @@ const HANDLERS = {
     const today = today_(); const tmr = addDays_(today, 1); const X = postDate_();
     ensureBoards_(X);
     if (me.role === 'member') recordVisit_(me);
-    const m = memberByUid_(me.uid, true) || me;
-    const proofs = {}; rowsBetween_('Proofs', addDays_(today, -1), today).forEach(p => { if (p.uid === me.uid) proofs[p.videoId] = p.status; });
+    const m = me; // มาจาก cache ที่ล้างทุกครั้งที่บันทึกสมาชิก
+    const proofs = myProofs_(me.uid);
     const view = d => {
       const hid = homeBoardId_(d, me.uid); if (!hid) return null;
       const hb = boardById_(d, hid); if (!hb) return null;
@@ -865,7 +890,7 @@ const HANDLERS = {
       return {
         videoId: v.videoId, date: d, dateThai: thaiDate_(d), url: v.url, productName: v.productName, platform: v.platform,
         boardName: b ? boardName_(b.boardNo, d) : '', status: v.status,
-        canEdit: canPostBoard_(b), canEditUrl: canPostBoard_(b) && !hasClicks_(d, v.videoId),
+        canEdit: canPostBoard_(b), canEditUrl: canPostBoard_(b) && !cache_().get('hc:' + v.videoId), // editClip ตรวจซ้ำจากชีต
       };
     })).reduce((a, b) => a.concat(b), []);
     return {
@@ -909,10 +934,10 @@ const HANDLERS = {
     return withLock_(() => {
       const X = postDate_();
       ensureBoards_(X);
-      const m = memberByUid_(me.uid, true);
+      const m = me; // cache สมาชิกถูกล้างทุกครั้งที่บันทึก จึงเป็นข้อมูลล่าสุด
       const g = gate_(m, X);
       if (!g.ok) err_(g.msg, g.code);
-      const vids = dayVideos_(X, true);
+      const vids = dayVideos_(X); // cache ถูกเขียนทับทุกครั้งที่ลงคลิป (อยู่ใน lock)
       const mine = vids.filter(v => v.uid === me.uid && v.isAdmin !== '1' && v.status !== 'deleted').sort((a, c) => String(a.createdAt).localeCompare(String(c.createdAt)));
       if (mine.length >= num_('maxPostsPerDay')) err_('ลงลิงก์ของวันที่ ' + thaiDate_(X) + ' ครบ ' + num_('maxPostsPerDay') + ' ลิงก์แล้ว');
       if (vids.some(v => v.normUrl === pu.norm && v.status !== 'deleted')) err_(mine.some(v => v.normUrl === pu.norm) ? 'ลงลิงก์นี้ไปแล้ว' : 'ลิงก์นี้มีคนลงไว้แล้วในวันนี้');
@@ -932,7 +957,7 @@ const HANDLERS = {
         status: 'active', createdAt: ts_(), updatedAt: '', normUrl: pu.norm, boardDate: X,
       };
       appendRows_('Videos', [v]);
-      videosChanged_(X);
+      videosAdded_(X, vids, v);
       const warn = normName_(name).length < num_('shortNameWarn') ? 'ชื่อสินค้าสั้นผิดปกติ อาจพิมพ์เอง ควรคัดลอกจากตะกร้า Shopee' : '';
       return { videoId: v.videoId, date: X, dateThai: thaiDate_(X), boardName: boardName_(board.boardNo, X), groupName: groupName_(board.groupId), slot: v.slot, warning: warn };
     });
@@ -1007,6 +1032,7 @@ const HANDLERS = {
       const r = matchName_(text, v.productName);
       const st = r.ok ? 'auto' : 'pending';
       appendRows_('Proofs', [{ date: today, proofId: rid_('P'), videoId: id, uid: me.uid, text: text, score: r.score.toFixed(3), status: st, ts: ts_(), decidedBy: '', decidedAt: '' }]);
+      cache_().remove('prf:' + me.uid);
       return { status: st, label: proofLabel_(st) };
     });
   },
@@ -1015,7 +1041,7 @@ const HANDLERS = {
     const d = today_(); const from = addDays_(d, -13);
     const rows = rowsBetween_('DailyStats', from, addDays_(d, -1)).filter(r => r.uid === me.uid);
     const out = rows.map(r => ({ date: r.date, dateThai: thaiDate_(r.date), memberId: r.memberId, viewed: Number(r.viewed), target: Number(r.target), posts: Number(r.posts), status: r.status, groupName: groupName_(r.groupId) }));
-    const live = computeDay_(d).members.find(x => x.uid === me.uid);
+    const live = computeDayLoose_(d).members.find(x => x.uid === me.uid);
     if (live) out.push({ date: d, dateThai: thaiDate_(d), memberId: live.memberId, viewed: live.viewed, target: live.target, posts: live.posts, status: live.status, groupName: groupName_(live.groupId), live: true });
     const m = memberByUid_(me.uid, true);
     return { days: out.reverse(), lockUntil: m && m.postLockUntil >= d ? m.postLockUntil : '' };
@@ -1080,7 +1106,7 @@ const HANDLERS = {
     if (date !== today && date !== addDays_(today, 1)) err_('ลงคลิปได้เฉพาะบอร์ดวันนี้หรือพรุ่งนี้');
     return withLock_(() => {
       ensureBoards_(date);
-      const vids = dayVideos_(date, true);
+      const vids = dayVideos_(date);
       const mine = vids.filter(v => v.isAdmin === '1' && v.status !== 'deleted');
       if (mine.length >= num_('adminClipsPerDay')) err_('วันนี้ลงคลิปแอดมินครบ ' + num_('adminClipsPerDay') + ' คลิปแล้ว');
       if (vids.some(v => v.normUrl === pu.norm && v.status !== 'deleted' && (v.isAdmin !== '1' || v.groupId === gid || gid === '*' || v.groupId === '*'))) err_('ลิงก์นี้ลงไว้แล้วในวันนั้น');
@@ -1089,7 +1115,7 @@ const HANDLERS = {
         platform: pu.platform, productName: name, isAdmin: '1', slot: String(mine.length + 1), status: 'active',
         createdAt: ts_(), updatedAt: '', normUrl: pu.norm, boardDate: date,
       };
-      appendRows_('Videos', [v]); videosChanged_(date);
+      appendRows_('Videos', [v]); videosAdded_(date, vids, v);
       logBoard_(me.memberId, 'adminPost', { videoId: v.videoId, groupId: gid, date: date });
       return { videoId: v.videoId, date: date, dateThai: thaiDate_(date), scope: gid === '*' ? 'ทุกกลุ่ม' : groupName_(gid), left: num_('adminClipsPerDay') - mine.length - 1 };
     });
@@ -1220,7 +1246,7 @@ const HANDLERS = {
     const p = rowsBetween_('Proofs', from, today_()).find(x => x.proofId === id);
     if (!p) err_('ไม่พบหลักฐาน');
     p.status = b.approve ? 'approved' : 'rejected'; p.decidedBy = me.memberId; p.decidedAt = ts_();
-    updateObj_('Proofs', p);
+    updateObj_('Proofs', p); cache_().remove('prf:' + p.uid);
     return { proofId: id, status: p.status, label: proofLabel_(p.status) };
   }),
 
@@ -1413,6 +1439,14 @@ function verifyLine_(idToken) {
 }
 function intRange_(a, b) { return v => /^\d+$/.test(v) && Number(v) >= a && Number(v) <= b; }
 function proofLabel_(s) { return { auto: 'ผ่านอัตโนมัติ', pending: 'รอแอดมินตรวจ', approved: 'แอดมินอนุมัติ', rejected: 'ไม่ผ่าน' }[s] || s; }
+/** สถานะหลักฐานของฉัน (เมื่อวาน+วันนี้) เก็บใน cache ต่อคน */
+function myProofs_(uid) {
+  const t = today_(); const k = 'prf:' + uid; const c = cache_().get(k);
+  if (c) { try { const o = JSON.parse(c); if (o.d === t) return o.m; } catch (e) { /* อ่านใหม่ */ } }
+  const m = {}; rowsBetween_('Proofs', addDays_(t, -1), t).forEach(p => { if (p.uid === uid) m[p.videoId] = p.status; });
+  cache_().put(k, JSON.stringify({ d: t, m: m }), 21600);
+  return m;
+}
 function hasClicks_(date, videoId) {
   if (cache_().get('hc:' + videoId)) return true;
   return dayClicks_(date).some(c => c.videoId === videoId);

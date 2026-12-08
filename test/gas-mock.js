@@ -23,6 +23,7 @@ function createEnv(opts = {}) {
       Object.assign(this, { sh, r, c, nr, nc });
     }
     getValues() {
+      this.sh.calls = (this.sh.calls || 0) + 1;
       const out = [];
       for (let i = 0; i < this.nr; i++) {
         const row = [];
@@ -63,7 +64,7 @@ function createEnv(opts = {}) {
       }
       if (v === '') this._data.delete(r + ':' + c); else this._data.set(r + ':' + c, v);
     }
-    getLastRow() { let m = 0; for (const k of this._data.keys()) { const r = +k.split(':')[0]; if (r > m) m = r; } return m; }
+    getLastRow() { this.calls = (this.calls || 0) + 1; let m = 0; for (const k of this._data.keys()) { const r = +k.split(':')[0]; if (r > m) m = r; } return m; }
     getLastColumn() { let m = 0; for (const k of this._data.keys()) { const c = +k.split(':')[1]; if (c > m) m = c; } return m; }
     getMaxRows() { return this._maxRows; }
     getMaxColumns() { return this._maxCols; }

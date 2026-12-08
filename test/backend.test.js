@@ -329,6 +329,19 @@ t('กดดู → บันทึกก่อนแล้วคืนลิง
   assert.strictEqual(last[6], 'copy'); assert.strictEqual(last[4], '01'); assert.strictEqual(last[7], D1);
 });
 
+t('สมาชิกดูได้ว่าคลิปของตัวเองมีคนดูกี่คน และคลิปที่ดูแล้วมีเวลาที่ดูล่าสุด', () => {
+  const owner = g1[12];
+  const st = ok(E.call('myClipStats', {}, owner.token)).items;
+  assert.strictEqual(st.length, 1); assert.strictEqual(st[0].audience, 54); const before = st[0].viewers;
+  ok(E.call('openClip', { videoId: st[0].videoId }, g1[40].token));
+  ok(E.call('openClip', { videoId: st[0].videoId }, g1[40].token)); // กดซ้ำไม่นับเพิ่ม
+  E.setTime(E.clock.t + 61000);
+  assert.strictEqual(ok(E.call('myClipStats', {}, owner.token)).items[0].viewers, before + 1);
+  const c = ok(E.call('board', {}, g1[40].token)).boards[0].clips.find(x => x.videoId === st[0].videoId);
+  assert.match(c.lastAt, /^2026-12-05 \d\d:\d\d:\d\d$/);
+  assert.strictEqual(ok(E.call('board', {}, g1[40].token)).boards[0].clips.find(x => !x.clicks).lastAt, '');
+});
+
 t('ห้ามกดคลิปบอร์ดอื่น / กลุ่มอื่น / ของตัวเอง / ก่อนลงลิงก์ / คลิปแอดมินของกลุ่มอื่น', () => {
   const v1 = homeClips.find(c => !c.isAdmin);
   bad(E.call('openClip', { videoId: v1.videoId }, g1[55].token), /เฉพาะคลิปในบอร์ดของคุณ/);

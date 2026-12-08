@@ -6,7 +6,7 @@
 
 const SPREADSHEET_ID = '1GDGH09TLaeiMGbo5GJq5rYaokP2R0-BupPWUBycBpwA';
 const TZ = 'Asia/Bangkok';
-const APP_VERSION = '3.1.0';
+const APP_VERSION = '3.2.0';
 const HASH_ITER = 1000;
 const TOKEN_DAYS = 7;
 const MAX_FAIL = 5;
@@ -521,9 +521,26 @@ function dayClicks_(date) {
 function myClicks_(date, uid) {
   const k = 'myc:' + date + ':' + uid; const c = cache_().get(k);
   if (c) { try { return JSON.parse(c); } catch (e) { /* อ่านใหม่ */ } }
-  const map = {}; dayClicks_(date).forEach(x => { if (x.uid === uid) map[x.videoId] = (map[x.videoId] || 0) + 1; });
+  const map = {}; const t = {};
+  dayClicks_(date).forEach(x => { if (x.uid === uid) { map[x.videoId] = (map[x.videoId] || 0) + 1; if (!t[x.videoId] || x.ts > t[x.videoId]) t[x.videoId] = x.ts; } });
   cache_().put(k, JSON.stringify(map), 21600);
+  cache_().put('myt:' + date + ':' + uid, JSON.stringify(t), 21600);
   return map;
+}
+/** เวลาที่สมาชิกกดแต่ละคลิปล่าสุด (ใช้เรียงคลิปที่ดูแล้วไว้ท้ายรายการ) */
+function myTimes_(date, uid) {
+  const k = 'myt:' + date + ':' + uid; const c = cache_().get(k);
+  if (c) { try { return JSON.parse(c); } catch (e) { /* อ่านใหม่ */ } }
+  cache_().remove('myc:' + date + ':' + uid); myClicks_(date, uid);
+  const c2 = cache_().get(k); try { return c2 ? JSON.parse(c2) : {}; } catch (e) { return {}; }
+}
+/** จำนวนคนดูไม่ซ้ำของทุกคลิปในวันนั้น (คำนวณครั้งเดียวแล้วใช้ร่วมกันทุกคน 60 วินาที) */
+function videoViewers_(date) {
+  const k = 'vv:' + date; const hit = getBig_(k); if (hit) return hit;
+  const m = {}; dayClicks_(date).forEach(c => { (m[c.videoId] = m[c.videoId] || {})[c.uid] = 1; });
+  const out = {}; Object.keys(m).forEach(v => { out[v] = Object.keys(m[v]).length; });
+  putBig_(k, out, 60);
+  return out;
 }
 function recordVisit_(m) {
   const d = today_(); const k = 'vis:' + d + ':' + m.uid;
@@ -821,10 +838,10 @@ const HANDLERS = {
     const view = d => {
       const hid = homeBoardId_(d, me.uid); if (!hid) return null;
       const hb = boardById_(d, hid); if (!hb) return null;
-      const myc = myClicks_(d, me.uid);
+      const myc = myClicks_(d, me.uid); const myt = myTimes_(d, me.uid);
       const peers = watchList_(d, me.uid, hid);
       const adm = adminFor_(d, hb.groupId);
-      const clip = v => ({ videoId: v.videoId, memberId: v.isAdmin === '1' ? 'Supporter' : v.memberId, productName: v.productName, platform: v.platform, isAdmin: v.isAdmin === '1', clicks: myc[v.videoId] || 0, proof: proofs[v.videoId] || '', date: d });
+      const clip = v => ({ videoId: v.videoId, memberId: v.isAdmin === '1' ? 'Supporter' : v.memberId, productName: v.productName, platform: v.platform, isAdmin: v.isAdmin === '1', clicks: myc[v.videoId] || 0, lastAt: myt[v.videoId] || '', proof: proofs[v.videoId] || '', date: d });
       const viewed = peers.filter(v => myc[v.videoId]).length;
       return {
         date: d, dateThai: thaiDate_(d), isToday: d === today, boardId: hid, name: boardName_(hb.boardNo, d), groupName: groupName_(hb.groupId),
@@ -866,6 +883,20 @@ const HANDLERS = {
       groups: groups_().filter(g => g.status === 'active' && g.groupId !== me.groupId).map(g => ({ groupId: g.groupId, name: g.name })),
       shortNameWarn: num_('shortNameWarn'),
     };
+  },
+
+  /** คลิปของฉันมีคนดูแล้วกี่คน (อัปเดตทุก 1 นาที) */
+  myClipStats: (me) => {
+    const today = today_(); const out = [];
+    [today, addDays_(today, 1)].forEach(d => {
+      const mine = myVideos_(d, me.uid); if (!mine.length) return;
+      const vv = videoViewers_(d); const vids = dayVideos_(d);
+      mine.forEach(v => {
+        const audience = Math.max(0, boardMembers_(vids, v.boardId) - 1);
+        out.push({ videoId: v.videoId, date: d, dateThai: thaiDate_(d), productName: v.productName, viewers: vv[v.videoId] || 0, audience: audience, status: v.status });
+      });
+    });
+    return { items: out, updatedAt: hm_() };
   },
 
   postClip: (me, b) => {
@@ -954,6 +985,7 @@ const HANDLERS = {
     const k = 'myc:' + D + ':' + me.uid;
     const map = myClicks_(D, me.uid); map[v.videoId] = (map[v.videoId] || 0) + 1;
     cache_().put(k, JSON.stringify(map), 21600);
+    const tm = myTimes_(D, me.uid); tm[v.videoId] = ts_(); cache_().put('myt:' + D + ':' + me.uid, JSON.stringify(tm), 21600);
     cache_().put('hc:' + v.videoId, '1', 21600);
     return { url: v.url, counted: true, clicks: map[v.videoId], date: D };
   },

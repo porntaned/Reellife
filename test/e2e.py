@@ -100,6 +100,7 @@ def run_device(p, dname, opts):
 
     def open_clip():
         first = page.locator('li.clip').nth(1)  # คลิปแรกเป็นของ Supporter
+        opened = first.locator('.name').inner_text()
         with ctx.expect_page() as pinfo:
             first.get_by_role('button', name='ดูคลิป').click()
         pop = pinfo.value
@@ -107,12 +108,13 @@ def run_device(p, dname, opts):
         pop.close()
         expect(page.locator('.hero .big')).to_contain_text('1/9')
         expect(page.locator('#missText')).to_have_text('ยังไม่ได้ดู 8 คลิป')
-        expect(page.get_by_role('button', name=re.compile('^ยังไม่ดู'))).to_contain_text('8')
-        expect(page.locator('li.clip').nth(1)).to_contain_text('ดูแล้ว 1 ครั้ง')
+        expect(page.get_by_role('button', name=re.compile('^ยังไม่ดู'))).to_contain_text('9')  # รวมคลิปแอดมิน
+        expect(page.locator('li.clip').last).to_contain_text('ดูแล้ว 1 ครั้ง')  # คลิปที่ดูแล้วย้ายไปท้ายรายการ
+        expect(page.locator('li.clip').last.locator('.name')).to_have_text(opened)
     step('กดดูคลิป → เปิดแท็บใหม่แล้วใส่ลิงก์ + นับคลิก', open_clip)
 
     def copy_link():
-        page.locator('li.clip').nth(2).get_by_role('button', name='คัดลอกลิงก์').click()
+        page.locator('li.clip').nth(1).get_by_role('button', name='คัดลอกลิงก์').click()
         toast_has('คัดลอกลิงก์แล้ว')
         clip = page.evaluate('navigator.clipboard.readText()')
         assert 'facebook.com/reel/' in clip, clip
@@ -121,17 +123,23 @@ def run_device(p, dname, opts):
 
     def filters():
         page.get_by_role('button', name=re.compile('^ยังไม่ดู')).click()
-        expect(page.locator('li.clip')).to_have_count(7)
+        expect(page.locator('li.clip')).to_have_count(8)  # รวมคลิปแอดมิน
         page.get_by_role('button', name=re.compile('^ดูแล้ว')).click()
         expect(page.locator('li.clip')).to_have_count(2)
-        page.get_by_role('button', name=re.compile('^คลิปแอดมิน')).click()
-        expect(page.locator('li.clip')).to_have_count(1)
+        assert page.get_by_role('button', name=re.compile('^คลิปแอดมิน')).count() == 0
         page.get_by_role('button', name=re.compile('^ทั้งหมด')).click()
+        expect(page.locator('li.clip').first).to_contain_text('Supporter')  # ยังไม่ดู → อยู่บน
+        expect(page.locator('li.clip').last).to_contain_text('ดูแล้ว')
         page.fill('input[type=search]', 'สินค้าทดสอบ 5')
         expect(page.locator('li.clip')).to_have_count(1)
         page.fill('input[type=search]', '')
         expect(page.locator('li.clip')).to_have_count(10)
-    step('ตัวกรองและค้นหาคลิป', filters)
+    step('ตัวกรอง (คลิปแอดมินรวมในทั้งหมด) / คลิปที่ดูแล้วอยู่ท้าย / ค้นหา', filters)
+
+    def my_stats():
+        expect(page.locator('#myStats')).to_contain_text('มีคนดูแล้ว')
+        expect(page.locator('#myStats')).to_contain_text('/9 คน')
+    step('สมาชิกเห็นว่าคลิปของตัวเองมีคนดูกี่คน', my_stats)
 
     def proof():
         seen = page.locator('li.clip.seen').first
@@ -336,7 +344,7 @@ def run_device(p, dname, opts):
         no_hscroll('gate'); shot('14-gate')
         # ดูคลิปที่เหลือทั้งหมดผ่านปุ่ม "คัดลอกลิงก์" (นับเป็นคลิกเหมือนกัน)
         for _ in range(20):
-            btn = page.locator('li.clip').filter(has=page.locator('.tag.s-warn')).first
+            btn = page.locator('li.clip').filter(has_not=page.locator('.seenmark')).first
             if btn.count() == 0: break
             btn.get_by_role('button', name='คัดลอกลิงก์').click()
             page.wait_for_timeout(250)

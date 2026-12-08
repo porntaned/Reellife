@@ -175,7 +175,7 @@ const API_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbwmmj6Z7FoOpIrz
 const qs = new URLSearchParams(location.search);
 const isLocal = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 const API_URL = (isLocal && qs.get('api')) || API_URL_DEFAULT;
-const READ_ACTIONS = new Set(['ping','inviteInfo','me','board','myHistory','adminOverview','adminBoards','adminVideo','adminAdjustments','adminMembersToday','adminSignups','adminProofs','adminMembers','adminGroups','adminSettings','adminBoardLog']);
+const READ_ACTIONS = new Set(['ping', 'myClipStats','inviteInfo','me','board','myHistory','adminOverview','adminBoards','adminVideo','adminAdjustments','adminMembersToday','adminSignups','adminProofs','adminMembers','adminGroups','adminSettings','adminBoardLog']);
 const TK = 'rl_token';
 
 const S = { token: localStorage.getItem(TK) || '', me: null, tab: 'board', atab: 'overview', group: '', date: '', filter: 'all', q: '', page: 1, board: null, mstat: '', video: null, today: '' };
@@ -479,28 +479,41 @@ function drawBoard() {
   }
   let list = '';
   if (cb) {
-    const peers = cb.clips.filter(c => !c.isAdmin);
-    const counts = { all: cb.clips.length, todo: peers.filter(c => !c.clicks).length, done: peers.filter(c => c.clicks).length, admin: cb.clips.filter(c => c.isAdmin).length };
-    const chips = [['all', 'ทั้งหมด'], ['todo', 'ยังไม่ดู'], ['done', 'ดูแล้ว'], ['admin', 'คลิปแอดมิน']].map(c => `<button class="chip ${S.filter === c[0] ? 'on' : ''}" data-act="filter" data-f="${c[0]}">${c[1]}<span class="n">${counts[c[0]]}</span></button>`).join('');
+    if (S.filter === 'admin') S.filter = 'all';
+    const counts = { all: cb.clips.length, todo: cb.clips.filter(c => !c.clicks).length, done: cb.clips.filter(c => c.clicks).length };
+    const chips = [['all', 'ทั้งหมด'], ['todo', 'ยังไม่ดู'], ['done', 'ดูแล้ว']].map(c => `<button class="chip ${S.filter === c[0] ? 'on' : ''}" data-act="filter" data-f="${c[0]}">${c[1]}<span class="n">${counts[c[0]]}</span></button>`).join('');
     list = `<div class="sec"><h3>คลิปในบอร์ด</h3><div class="chips" style="margin-top:8px">${chips}</div>
       <input class="i" type="search" placeholder="ค้นหาชื่อสินค้า หรือรหัสสมาชิก" value="${esc(S.q)}" data-input="q" aria-label="ค้นหาคลิป" style="margin-top:6px">
       <ul class="clips" id="cliplist"></ul><div id="more"></div></div>`;
   }
   const overview = b.groupBoards.length ? `<div class="sec"><h3>ภาพรวมบอร์ดของกลุ่ม</h3><p class="small muted">ข้อมูลสรุปจำนวนคนในแต่ละบอร์ด ดูและกดคลิปได้เฉพาะบอร์ดของคุณ</p><div class="tw" style="margin-top:8px"><table><thead><tr><th>บอร์ด</th><th class="num">คน</th><th class="num">ที่ว่าง</th></tr></thead><tbody>${b.groupBoards.map(x => `<tr${cb && cb.name === x.name ? ' class="sel"' : ''}><td>${esc(x.name)}${cb && cb.name === x.name ? ' <span class="tag adm">บอร์ดของฉัน</span>' : ''}</td><td class="num">${x.members}/${x.cap}</td><td class="num">${Math.max(0, x.cap - x.members)}</td></tr>`).join('')}</tbody></table></div></div>` : '';
-  m.innerHTML = noticeBox() + head + list + overview;
+  m.innerHTML = noticeBox() + head + '<div id="myStats"></div>' + list + overview;
   if (cb) drawClips();
+  loadMyStats();
+}
+/** คลิปของฉันมีคนดูแล้วกี่คน (โหลดแยก ไม่ทำให้บอร์ดช้า) */
+async function loadMyStats(target) {
+  try {
+    const d = await api('myClipStats');
+    S.myStats = {}; d.items.forEach(x => { S.myStats[x.videoId] = x; });
+    const el = target || $('#myStats'); if (!el || !d.items.length) return;
+    if (el.id === 'myStats') el.innerHTML = `<div class="panel sec"><div class="row" style="justify-content:space-between"><h3>คลิปของฉัน</h3><span class="tiny muted">อัปเดต ${esc(d.updatedAt)} น.</span></div><div class="list">${d.items.map(x => `<div><div class="break small">${esc(x.productName)}</div><div class="row" style="margin-top:4px"><span class="tag ${x.viewers >= x.audience && x.audience ? 's-ok' : ''}">มีคนดูแล้ว ${x.viewers}/${x.audience} คน</span><span class="tiny muted">บอร์ดวันที่ ${esc(x.dateThai)}</span></div></div>`).join('')}</div></div>`;
+    else document.querySelectorAll('[data-viewers]').forEach(e => { const x = S.myStats[e.dataset.viewers]; if (x) e.textContent = 'มีคนดูแล้ว ' + x.viewers + '/' + x.audience + ' คน'; });
+  } catch (e) { /* ไม่แสดงก็ได้ */ }
 }
 function filteredClips() {
   const q = S.q.trim().toLowerCase(); const cb = curBoard();
-  return cb.clips.filter(c => (S.filter === 'all' || (S.filter === 'todo' && !c.clicks && !c.isAdmin) || (S.filter === 'done' && c.clicks && !c.isAdmin) || (S.filter === 'admin' && c.isAdmin))
+  const list = cb.clips.filter(c => (S.filter === 'all' || (S.filter === 'todo' && !c.clicks) || (S.filter === 'done' && c.clicks))
     && (!q || c.productName.toLowerCase().includes(q) || c.memberId.toLowerCase().includes(q)));
+  // คลิปที่ยังไม่ดูอยู่บน คลิปที่ดูแล้วเรียงตามเวลาที่ดู (ดูล่าสุดอยู่ล่างสุด)
+  return list.filter(c => !c.clicks).concat(list.filter(c => c.clicks).sort((a, b) => String(a.lastAt).localeCompare(String(b.lastAt))));
 }
 function clipItem(c) {
   const proof = c.proof ? `<span class="tag ${c.proof === 'rejected' ? 's-bad' : (c.proof === 'pending' ? 's-warn' : 's-ok')}">หลักฐาน: ${{ auto: 'ผ่าน', approved: 'ผ่าน', pending: 'รอตรวจ', rejected: 'ไม่ผ่าน ส่งใหม่ได้' }[c.proof]}</span>` : '';
   const canProof = c.clicks && (!c.proof || c.proof === 'rejected');
   const closed = !curBoard().canView;
   return `<li class="clip ${c.clicks ? 'seen' : ''}" data-v="${esc(c.videoId)}">
-    <div class="row">${c.isAdmin ? '<span class="tag adm">✦ Supporter</span>' : `<span class="small muted">${esc(c.memberId)}</span>`} ${platTag(c.platform)} ${c.clicks ? `<span class="seenmark">ดูแล้ว ${c.clicks} ครั้ง</span>` : (c.isAdmin ? '' : '<span class="tag s-warn">ยังไม่ดู</span>')} ${proof}</div>
+    <div class="row">${c.isAdmin ? '<span class="tag adm">✦ Supporter</span>' : `<span class="small muted">${esc(c.memberId)}</span>`} ${platTag(c.platform)} ${c.clicks ? `<span class="seenmark">ดูแล้ว ${c.clicks} ครั้ง</span>` : '<span class="tag s-warn">ยังไม่ดู</span>'} ${proof}</div>
     <div class="name">${esc(c.productName)}</div>
     <div class="acts"><button class="btn ${c.clicks ? '' : 'primary'}" data-act="open" data-v="${esc(c.videoId)}" data-d="${esc(c.date)}" ${closed ? 'disabled' : ''}>ดูคลิป</button><button class="btn" data-act="copyLink" data-v="${esc(c.videoId)}" data-d="${esc(c.date)}" ${closed ? 'disabled' : ''}>คัดลอกลิงก์</button></div>
     ${canProof ? `<form class="proof" data-form="proof" data-v="${esc(c.videoId)}"><div class="row"><input class="i grow" name="text" placeholder="วางชื่อสินค้าจากตะกร้าเป็นหลักฐาน" aria-label="หลักฐานชื่อสินค้า" style="flex:1 1 180px"><button class="btn sm">ส่งหลักฐาน</button></div></form>` : ''}
@@ -509,22 +522,22 @@ function clipItem(c) {
 function drawClips() {
   const el = $('#cliplist'); if (!el) return;
   const all = filteredClips(); const show = all.slice(0, S.page * 40);
-  el.innerHTML = show.length ? show.map(clipItem).join('') : `<li class="empty">${curBoard().clips.length ? (S.filter === 'todo' ? 'ดูคลิปเพื่อนครบแล้ว' : 'ไม่มีคลิปตามตัวกรองนี้') : 'ยังไม่มีคลิปของคนอื่นในบอร์ดนี้ กลับมาดูอีกครั้งภายหลัง'}</li>`;
+  el.innerHTML = show.length ? show.map(clipItem).join('') : `<li class="empty">${curBoard().clips.length ? (S.filter === 'todo' ? 'ดูครบทุกคลิปแล้ว' : 'ไม่มีคลิปตามตัวกรองนี้') : 'ยังไม่มีคลิปของคนอื่นในบอร์ดนี้ กลับมาดูอีกครั้งภายหลัง'}</li>`;
   $('#more').innerHTML = all.length > show.length ? `<button class="btn block" data-act="more">แสดงเพิ่ม (${all.length - show.length})</button>` : '';
 }
 function updateClipLocal(videoId, patch, date) {
   const cb = (S.board.boards || []).find(x => x.date === date) || curBoard(); if (!cb) return;
   const c = cb.clips.find(x => x.videoId === videoId); if (!c) return;
   Object.assign(c, patch);
+  if (patch.clicks) c.lastAt = 'z' + Date.now(); // ดูล่าสุด → ไปท้ายรายการ
   const peers = cb.clips.filter(x => !x.isAdmin);
   cb.progress.viewed = peers.filter(x => x.clicks).length; cb.progress.missing = cb.progress.target - cb.progress.viewed;
   if (cb !== curBoard()) return;
-  const el = document.querySelector('li.clip[data-v="' + CSS.escape(videoId) + '"]');
-  if (el) el.outerHTML = clipItem(c);
+  if (patch.clicks) drawClips(); else { const el = document.querySelector('li.clip[data-v="' + CSS.escape(videoId) + '"]'); if (el) el.outerHTML = clipItem(c); }
   const big = $('.hero .big'); if (big) big.innerHTML = cb.progress.viewed + '<small>/' + cb.progress.target + '</small>';
   const bar = $('.hero .bar>i'); if (bar) bar.style.width = Math.min(100, Math.round(cb.progress.viewed / Math.max(1, cb.progress.target) * 100)) + '%';
   const mt = $('#missText'); if (mt) mt.innerHTML = cb.progress.missing ? 'ยังไม่ได้ดู ' + cb.progress.missing + ' คลิป' : '<span class="ok">ดูคลิปเพื่อนครบแล้ว</span>';
-  document.querySelectorAll('[data-act="filter"]').forEach(ch => { const n = ch.querySelector('.n'); if (!n) return; const f = ch.dataset.f; n.textContent = f === 'todo' ? peers.filter(x => !x.clicks).length : f === 'done' ? peers.filter(x => x.clicks).length : n.textContent; });
+  document.querySelectorAll('[data-act="filter"]').forEach(ch => { const n = ch.querySelector('.n'); if (!n) return; const f = ch.dataset.f; n.textContent = f === 'todo' ? cb.clips.filter(x => !x.clicks).length : f === 'done' ? cb.clips.filter(x => x.clicks).length : n.textContent; });
   if (cb.progress.missing === 0 && peers.length) { toast('ดูคลิปเพื่อนครบแล้ว 🎉'); loadBoard(); }
 }
 
@@ -577,8 +590,9 @@ function drawPost() {
   const byDate = {}; b.myPosts.forEach(x => { (byDate[x.dateThai] = byDate[x.dateThai] || []).push(x); });
   const mine = b.myPosts.length ? `<div class="sec"><h3>ลิงก์ของฉัน</h3>${Object.keys(byDate).map(dt => `<p class="small muted" style="margin-top:10px">วันที่ ${esc(dt)} · ${esc(byDate[dt][0].boardName)}</p><div class="list">${byDate[dt].map(x => `
     <div><div class="row">${platTag(x.platform)}${x.status !== 'active' ? ' <span class="tag s-bad">ถูกพักโดยแอดมิน</span>' : ''}</div>
-    <div class="break" style="margin:6px 0">${esc(x.productName)}</div><div class="small muted break">${esc(x.url)}</div>
+    <div class="break" style="margin:6px 0">${esc(x.productName)}</div><div class="small muted break">${esc(x.url)}</div><div class="small acc" data-viewers="${esc(x.videoId)}"></div>
     ${x.canEdit ? `<button class="btn sm" style="margin-top:8px" data-act="editMine" data-v="${esc(x.videoId)}">แก้ไข</button>` : ''}</div>`).join('')}</div>`).join('')}</div>` : '';
+  setTimeout(() => loadMyStats(m), 0);
   m.innerHTML = noticeBox() + `<div class="row" style="justify-content:space-between"><h1>ลงลิงก์</h1><span class="tag">${p.count}/${p.maxPosts} ลิงก์ · ${esc(p.dateThai)}</span></div>` + form + mine;
 }
 function editMine(id) {

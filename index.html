@@ -3,25 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#140b26">
+<meta name="theme-color" content="#1c120b">
 <title>Reellife</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Mitr:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai+Looped:wght@400;500;600&family=Prompt:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
 <style>
 :root{
-  --bg:#140b26; --surface:#1f1438; --surface2:#291b49; --line:#3a2a63;
-  --text:#f3eefe; --muted:#a99bc9; --accent:#22d3ee;
-  --g1:#8b5cf6; --g2:#ec4899; --grad:linear-gradient(120deg,var(--g1),var(--g2));
-  --ok:#34d399; --warn:#fbbf24; --bad:#fb7185;
+  --bg:#fdf1e4; --surface:#fffaf3; --surface2:#f8e7d2; --line:#efd8bd;
+  --text:#2b1a0e; --muted:#6e5340; --accent:#c2410c;
+  --g1:#ea580c; --g2:#f59e0b; --grad:linear-gradient(120deg,var(--g1),var(--g2));
+  --ok:#15803d; --warn:#92400e; --bad:#b91c1c;
+  --dark:#1c120b; --dark-ink:#fdf1e4; --dark-2:#3a2616;
   --r-lg:20px; --r-md:14px; --r-sm:10px;
-  --head:'Mitr',system-ui,sans-serif; --body:'IBM Plex Sans Thai',system-ui,sans-serif;
+  --head:'Prompt','Noto Sans Thai Looped',system-ui,sans-serif; --body:'Noto Sans Thai Looped','Noto Sans Thai',system-ui,sans-serif;
   --safe-b:env(safe-area-inset-bottom,0px);
 }
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--body);font-size:16px;line-height:1.55;overflow-x:hidden;-webkit-text-size-adjust:100%}
-body{min-height:100vh;background:radial-gradient(120% 60% at 100% 0%,#3b1557 0%,transparent 60%),radial-gradient(90% 50% at 0% 0%,#24124a 0%,transparent 55%),var(--bg);background-attachment:fixed}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--body);font-size:16px;line-height:1.65;overflow-x:hidden;-webkit-text-size-adjust:100%}
+body{min-height:100vh;background:var(--bg)}
 h1,h2,h3{font-family:var(--head);font-weight:500;line-height:1.25;margin:0}
 h1{font-size:1.75rem} h2{font-size:1.3rem} h3{font-size:1.05rem}
 p{margin:.4em 0}
@@ -30,7 +31,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .wrap{max-width:640px;margin:0 auto;padding:16px 16px calc(96px + var(--safe-b))}
 .wrap.admin{max-width:960px;padding-bottom:40px}
-.muted{color:var(--muted)} .small{font-size:.86rem} .tiny{font-size:.76rem}
+.muted{color:var(--muted)} .small{font-size:.9rem} .tiny{font-size:.8rem}
 .ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)} .acc{color:var(--accent)}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .row>*{min-width:0}
@@ -42,17 +43,17 @@ button,input,select,textarea{font:inherit;color:inherit}
 /* แผ่นพื้น */
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px}
 .panel.flat{background:transparent}
-.note{border-left:3px solid var(--accent);padding:10px 12px;background:rgba(34,211,238,.08);border-radius:0 var(--r-sm) var(--r-sm) 0}
-.note.warnbox{border-color:var(--warn);background:rgba(251,191,36,.08)}
+.note{border-left:3px solid var(--accent);padding:10px 12px;background:rgba(234,88,12,.07);border-radius:0 var(--r-sm) var(--r-sm) 0}
+.note.warnbox{border-color:#d97706;background:rgba(245,158,11,.12)}
 
 /* ปุ่ม */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:10px 18px;border-radius:999px;border:1px solid var(--line);background:var(--surface2);font-family:var(--head);font-weight:500;font-size:1rem;cursor:pointer;text-decoration:none;color:var(--text);-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .btn:active{transform:scale(.98)}
-.btn.primary{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 6px 20px -8px rgba(236,72,153,.7)}
-.btn.cyan{background:var(--accent);border-color:transparent;color:#06222a}
+.btn.primary{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 6px 18px -8px rgba(234,88,12,.55)}
+.btn.cyan{background:var(--dark);border-color:transparent;color:var(--dark-ink)}
 .btn.ghost{background:transparent}
 .btn.line{background:#06C755;border-color:transparent;color:#fff}
-.btn.danger{border-color:rgba(251,113,133,.5);color:var(--bad);background:transparent}
+.btn.danger{border-color:rgba(185,28,28,.4);color:var(--bad);background:transparent}
 .btn.sm{min-height:38px;padding:6px 14px;font-size:.9rem}
 .btn.block{width:100%}
 .btn[disabled]{opacity:.5;pointer-events:none}
@@ -63,10 +64,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 /* ฟอร์ม */
 label.f{display:block;margin-top:12px}
 label.f>span{display:block;font-size:.9rem;color:var(--muted);margin-bottom:6px}
-input.i,select.i,textarea.i{width:100%;min-height:48px;padding:11px 14px;border-radius:var(--r-md);border:1px solid var(--line);background:#160d2c;font-size:16px}
+input.i,select.i,textarea.i{width:100%;min-height:48px;padding:11px 14px;border-radius:var(--r-md);border:1px solid var(--line);background:#fff;font-size:16px}
 textarea.i{min-height:84px;resize:vertical}
 input.i:focus,select.i:focus,textarea.i:focus{border-color:var(--accent);outline:none}
-.hint{font-size:.82rem;color:var(--muted);margin-top:4px}
+.hint{font-size:.88rem;color:var(--muted);margin-top:4px}
 
 /* ชิป */
 .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
@@ -76,20 +77,20 @@ input.i:focus,select.i:focus,textarea.i:focus{border-color:var(--accent);outline
 .chip .n{opacity:.65;margin-left:4px}
 
 /* ป้าย */
-.tag{display:inline-block;padding:1px 9px;border-radius:999px;font-size:.76rem;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
-.tag.fb{color:#93c5fd;border-color:#93c5fd55}.tag.ig{color:#f9a8d4;border-color:#f9a8d455}
-.tag.adm{color:var(--accent);border-color:#22d3ee66}
-.tag.s-ok{color:var(--ok);border-color:#34d39966}.tag.s-warn{color:var(--warn);border-color:#fbbf2466}.tag.s-bad{color:var(--bad);border-color:#fb718566}
+.tag{display:inline-block;padding:1px 9px;border-radius:999px;font-size:.8rem;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.tag.fb{color:#1d4ed8;border-color:#1d4ed855}.tag.ig{color:#be185d;border-color:#be185d55}
+.tag.adm{color:var(--accent);border-color:#c2410c66;background:#fde3d0}
+.tag.s-ok{color:var(--ok);border-color:#15803d66;background:#dcfce7}.tag.s-warn{color:var(--warn);border-color:#d9770666;background:#fde7c4}.tag.s-bad{color:var(--bad);border-color:#b91c1c66;background:#fee2e2}
 
 /* หัวบอร์ด — มาตรวัดความคืบหน้า */
-.hero{position:relative;border-radius:24px;padding:18px;background:linear-gradient(160deg,#2b1856,#1d1238 70%);border:1px solid var(--line);overflow:hidden}
+.hero{position:relative;border-radius:24px;padding:18px;background:linear-gradient(160deg,#fff7ee,#fde6cc 70%);border:1px solid var(--line);overflow:hidden}
 .hero .meter{display:flex;align-items:flex-end;gap:14px}
 .hero .big{font-family:var(--head);font-size:3.4rem;line-height:1;font-weight:600;letter-spacing:-.02em}
 .hero .big small{font-size:1.4rem;color:var(--muted);font-weight:400}
-.bar{height:12px;border-radius:999px;background:#120a24;overflow:hidden;margin-top:12px;border:1px solid var(--line)}
+.bar{height:12px;border-radius:999px;background:#f6e2c6;overflow:hidden;margin-top:12px;border:1px solid var(--line)}
 .bar>i{display:block;height:100%;background:var(--grad);border-radius:999px;transition:width .5s ease}
-.bar.done>i{background:linear-gradient(90deg,var(--accent),var(--ok))}
-.star{position:absolute;right:16px;top:14px;color:#fbcfe8;opacity:.8;font-size:1.3rem}
+.bar.done>i{background:linear-gradient(90deg,#16a34a,#22c55e)}
+.star{position:absolute;right:16px;top:14px;color:#f59e0b;opacity:.9;font-size:1.3rem}
 
 /* รายการคลิป */
 .clips{list-style:none;margin:0;padding:0}
@@ -106,17 +107,17 @@ input.i:focus,select.i:focus,textarea.i:focus{border-color:var(--accent);outline
 .tw{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:var(--r-md);max-width:100%}
 table{border-collapse:collapse;width:100%;font-size:.9rem}
 th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:top}
-th{font-family:var(--head);font-weight:500;color:var(--muted);background:#170e30;position:sticky;top:0}
+th{font-family:var(--head);font-weight:500;color:var(--muted);background:#f8e7d2;position:sticky;top:0}
 td.wrap{white-space:normal;min-width:160px;overflow-wrap:anywhere}
 tr.click{cursor:pointer}
-tr.sel td{background:rgba(139,92,246,.15)}
+tr.sel td{background:rgba(234,88,12,.12)}
 .num{text-align:right;font-variant-numeric:tabular-nums}
 
 /* ตัวเลข */
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
 .stat{padding:12px 14px;border-radius:var(--r-md);background:var(--surface);border:1px solid var(--line)}
 .stat b{display:block;font-family:var(--head);font-size:1.5rem;font-weight:500}
-.stat span{font-size:.82rem;color:var(--muted)}
+.stat span{font-size:.88rem;color:var(--muted)}
 
 /* กราฟรายชั่วโมง */
 .hours{display:grid;grid-template-columns:repeat(24,1fr);gap:3px;align-items:end;height:120px;padding-top:6px}
@@ -124,19 +125,20 @@ tr.sel td{background:rgba(139,92,246,.15)}
 .hours-x{display:grid;grid-template-columns:repeat(24,1fr);font-size:.62rem;color:var(--muted);text-align:center}
 
 /* แถบล่าง */
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(20,11,38,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px 8px calc(6px + var(--safe-b))}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(28,18,11,.97);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:0;padding:6px 8px calc(6px + var(--safe-b))}
 .tabbar .in{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
-.tabbar button{background:none;border:0;min-height:54px;border-radius:14px;font-family:var(--head);font-size:.86rem;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
+.tabbar button{background:none;border:0;min-height:54px;border-radius:14px;font-family:var(--head);font-size:.88rem;color:#d9b99a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
 .tabbar button svg{width:22px;height:22px}
-.tabbar button.on{color:var(--text);background:var(--surface2)}
+.tabbar button.on{color:#fff;background:var(--dark-2)}
+.tabbar button.on svg{color:#fb923c}
 
 /* ส่วนหัว */
-.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-16px -16px 16px;padding:14px 16px;background:var(--dark);color:var(--dark-ink);border-radius:0 0 20px 20px}
 .logo{font-family:var(--head);font-weight:600;font-size:1.35rem;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
-.idpill{font-family:var(--head);font-size:.85rem;padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);white-space:nowrap}
+.idpill{font-family:var(--head);font-size:.85rem;padding:5px 12px;border-radius:999px;border:1px solid #4a3220;background:var(--dark-2);color:var(--dark-ink);white-space:nowrap}
 
 /* แอดมิน */
-.atop{position:sticky;top:0;z-index:15;background:rgba(20,11,38,.95);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:10px 0 4px;margin:-16px -16px 14px;padding-left:16px;padding-right:16px;border-bottom:1px solid var(--line)}
+.atop{position:sticky;top:0;z-index:15;background:rgba(253,241,228,.97);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:10px 0 4px;margin:-16px -16px 14px;padding-left:16px;padding-right:16px;border-bottom:1px solid var(--line)}
 .atop .filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
 .atop .filters .i{min-height:42px;padding:8px 10px}
 
@@ -145,11 +147,11 @@ tr.sel td{background:rgba(139,92,246,.15)}
 .idcard .id{font-family:var(--head);font-size:2.1rem;font-weight:600;letter-spacing:.02em;margin:6px 0;overflow-wrap:anywhere}
 
 /* modal & toast */
-.modal{position:fixed;inset:0;z-index:50;background:rgba(8,4,18,.7);display:flex;align-items:flex-end;justify-content:center;padding:12px}
+.modal{position:fixed;inset:0;z-index:50;background:rgba(28,18,11,.55);display:flex;align-items:flex-end;justify-content:center;padding:12px}
 .modal .box{width:100%;max-width:520px;max-height:88vh;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:18px;margin-bottom:var(--safe-b)}
 @media(min-width:700px){.modal{align-items:center}}
-.toast{position:fixed;left:50%;bottom:calc(84px + var(--safe-b));transform:translateX(-50%);z-index:60;max-width:calc(100% - 32px);padding:12px 18px;border-radius:14px;background:#2d1d55;border:1px solid var(--line);box-shadow:0 10px 30px -10px #000;font-size:.95rem}
-.toast.err{border-color:var(--bad);color:#ffd6dd}
+.toast{position:fixed;left:50%;bottom:calc(84px + var(--safe-b));transform:translateX(-50%);z-index:60;max-width:calc(100% - 32px);padding:12px 18px;border-radius:14px;background:var(--dark);color:var(--dark-ink);border:1px solid var(--dark);box-shadow:0 10px 30px -12px rgba(0,0,0,.5);font-size:.95rem}
+.toast.err{border-color:var(--bad);color:#fecaca}
 .center{text-align:center}
 .or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.86rem;margin:16px 0 4px}.or::before,.or::after{content:'';flex:1;border-top:1px solid var(--line)}
 details.alt>summary{cursor:pointer;color:var(--muted);padding:12px 0;list-style:none;text-align:center;text-decoration:underline;text-underline-offset:3px}
@@ -415,11 +417,11 @@ function showRegistered(d) {
 }
 function saveIdImage() {
   const id = S.me.memberId; const c = document.createElement('canvas'); c.width = 900; c.height = 520;
-  const x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 900, 520); g.addColorStop(0, '#8b5cf6'); g.addColorStop(1, '#ec4899');
+  const x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 900, 520); g.addColorStop(0, '#ea580c'); g.addColorStop(1, '#f59e0b');
   x.fillStyle = g; x.fillRect(0, 0, 900, 520); x.fillStyle = '#fff'; x.textAlign = 'center';
-  x.font = '500 40px Mitr, sans-serif'; x.fillText('Reellife · รหัสประจำตัว', 450, 130);
-  x.font = '600 96px Mitr, sans-serif'; x.fillText(id, 450, 280);
-  x.font = '400 36px "IBM Plex Sans Thai", sans-serif'; x.fillText((S.me.groupName || '') + ' · ' + (S.me.username || ''), 450, 360);
+  x.font = '500 40px Prompt, sans-serif'; x.fillText('Reellife · รหัสประจำตัว', 450, 130);
+  x.font = '600 96px Prompt, sans-serif'; x.fillText(id, 450, 280);
+  x.font = '400 36px "Noto Sans Thai Looped", sans-serif'; x.fillText((S.me.groupName || '') + ' · ' + (S.me.username || ''), 450, 360);
   const url = c.toDataURL('image/png');
   modal(`<h2>บันทึกรหัสเป็นรูป</h2><p class="muted small">กดค้างที่รูปแล้วเลือกบันทึก หรือกดปุ่มดาวน์โหลด</p><img src="${url}" alt="รหัสประจำตัว ${esc(id)}" style="width:100%;border-radius:14px;margin:10px 0"><div class="row"><a class="btn primary grow" href="${url}" download="${esc(id)}.png">ดาวน์โหลดรูป</a><button class="btn grow" data-act="closeModal">ปิด</button></div>`);
 }
@@ -562,7 +564,7 @@ function openClip(btn) {
   if (btn.classList.contains('busy')) return;
   // เปิดแท็บว่างทันทีตอนกด กันเบราว์เซอร์บล็อกป๊อปอัป
   let w = null;
-  try { w = window.open('', '_blank'); if (w) { try { w.opener = null; } catch (e2) { /* ข้าม */ } w.document.title = 'กำลังเปิดคลิป…'; w.document.body.style.cssText = 'background:#140b26;color:#f3eefe;font-family:sans-serif;display:grid;place-items:center;height:100vh;margin:0'; w.document.body.textContent = 'กำลังเปิดคลิป…'; } } catch (e) { /* ข้าม */ }
+  try { w = window.open('', '_blank'); if (w) { try { w.opener = null; } catch (e2) { /* ข้าม */ } w.document.title = 'กำลังเปิดคลิป…'; w.document.body.style.cssText = 'background:#fdf1e4;color:#2b1a0e;font-family:sans-serif;display:grid;place-items:center;height:100vh;margin:0'; w.document.body.textContent = 'กำลังเปิดคลิป…'; } } catch (e) { /* ข้าม */ }
   btn.classList.add('busy');
   api('openClip', { videoId: id, date: d, channel: 'open' }).then(r => {
     if (w && !w.closed) { w.location.href = r.url; }
@@ -843,12 +845,12 @@ function saveQr(gid, name) {
   const box = document.getElementById('qr-' + gid); if (!box) return;
   const src = box.querySelector('canvas') || box.querySelector('img'); if (!src) return toast('ยังสร้าง QR ไม่เสร็จ', true);
   const c = document.createElement('canvas'); c.width = 800; c.height = 980; const x = c.getContext('2d');
-  const g = x.createLinearGradient(0, 0, 800, 980); g.addColorStop(0, '#8b5cf6'); g.addColorStop(1, '#ec4899'); x.fillStyle = g; x.fillRect(0, 0, 800, 980);
+  const g = x.createLinearGradient(0, 0, 800, 980); g.addColorStop(0, '#ea580c'); g.addColorStop(1, '#f59e0b'); x.fillStyle = g; x.fillRect(0, 0, 800, 980);
   x.fillStyle = '#fff'; x.beginPath(); if (x.roundRect) x.roundRect(100, 190, 600, 600, 32); else x.rect(100, 190, 600, 600); x.fill();
   x.drawImage(src, 140, 230, 520, 520);
-  x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = '600 64px Mitr, sans-serif'; x.fillText(name, 400, 120);
-  x.font = '400 34px "IBM Plex Sans Thai", sans-serif'; x.fillText('สแกนเพื่อสมัครสมาชิก Reellife', 400, 860);
-  x.font = '500 30px Mitr, sans-serif'; x.fillText('โค้ด ' + (box.dataset.link.split('join=')[1] || ''), 400, 915);
+  x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = '600 64px Prompt, sans-serif'; x.fillText(name, 400, 120);
+  x.font = '400 34px "Noto Sans Thai Looped", sans-serif'; x.fillText('สแกนเพื่อสมัครสมาชิก Reellife', 400, 860);
+  x.font = '500 30px Prompt, sans-serif'; x.fillText('โค้ด ' + (box.dataset.link.split('join=')[1] || ''), 400, 915);
   const url = c.toDataURL('image/png');
   modal(`<h2>QR ${esc(name)}</h2><img src="${url}" alt="QR สมัคร ${esc(name)}" style="width:100%;border-radius:14px;margin:10px 0"><div class="row"><a class="btn primary grow" href="${url}" download="Reellife-QR-${esc(gid)}.png">ดาวน์โหลดรูป</a><button class="btn grow" data-act="closeModal">ปิด</button></div><p class="tiny muted">บน iPhone กดค้างที่รูปแล้วเลือกบันทึกรูปภาพ</p>`);
 }

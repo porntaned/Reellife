@@ -2,825 +2,992 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#1c120b">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#140b26">
 <title>Reellife</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai+Looped:wght@400;500;600;700&family=Prompt:wght@500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Mitr:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
 <style>
 :root{
-  /* Reellife: พื้นพีชสว่าง + ปุ่มส้มเข้ม + แถบหัวมืด อ่านง่ายบนมือถือ */
-  --bg:#fdf1e4; --surface:#fffaf3; --surface-2:#f8e7d2; --ink:#2b1a0e; --muted:#6e5340; --line:#efd8bd;
-  --accent:#ea580c; --accent-ink:#ffffff; --accent-soft:#fde3d0; --accent-2:#b45309;
-  --grad:linear-gradient(135deg,#ea580c 0%,#f59e0b 100%);
-  --head:#1c120b; --head-ink:#fdf1e4;
-  --ok:#15803d; --ok-soft:#dcfce7; --warn:#92400e; --warn-soft:#fde7c4; --bad:#b91c1c; --bad-soft:#fee2e2;
-  --font-display:"Prompt","Noto Sans Thai Looped",system-ui,sans-serif;
-  --font-body:"Noto Sans Thai Looped","Noto Sans Thai",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --r:16px; color-scheme:light;
+  --bg:#140b26; --surface:#1f1438; --surface2:#291b49; --line:#3a2a63;
+  --text:#f3eefe; --muted:#a99bc9; --accent:#22d3ee;
+  --g1:#8b5cf6; --g2:#ec4899; --grad:linear-gradient(120deg,var(--g1),var(--g2));
+  --ok:#34d399; --warn:#fbbf24; --bad:#fb7185;
+  --r-lg:20px; --r-md:14px; --r-sm:10px;
+  --head:'Mitr',system-ui,sans-serif; --body:'IBM Plex Sans Thai',system-ui,sans-serif;
+  --safe-b:env(safe-area-inset-bottom,0px);
 }
-
 *{box-sizing:border-box}
-html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.55;-webkit-text-size-adjust:100%}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--body);font-size:16px;line-height:1.55;overflow-x:hidden;-webkit-text-size-adjust:100%}
+body{min-height:100vh;background:radial-gradient(120% 60% at 100% 0%,#3b1557 0%,transparent 60%),radial-gradient(90% 50% at 0% 0%,#24124a 0%,transparent 55%),var(--bg);background-attachment:fixed}
+h1,h2,h3{font-family:var(--head);font-weight:500;line-height:1.25;margin:0}
+h1{font-size:1.75rem} h2{font-size:1.3rem} h3{font-size:1.05rem}
+p{margin:.4em 0}
+a{color:var(--accent)}
 button,input,select,textarea{font:inherit;color:inherit}
-h1,h2,h3{font-family:var(--font-display);margin:0;text-wrap:balance;line-height:1.25}
-.num{font-variant-numeric:tabular-nums}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-
-.topbar{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:1px solid var(--line)}
-.topbar-in{max-width:980px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.logo{display:flex;align-items:center;gap:8px;font-family:var(--font-display);font-size:20px;font-weight:700}
-.logo-mark{width:32px;height:32px;border-radius:9px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:17px}
-.logo b{color:var(--accent)}
-.spacer{flex:1}
-.seg{display:inline-flex;background:var(--surface-2);border-radius:999px;padding:3px}
-.seg button{border:0;background:transparent;padding:6px 14px;border-radius:999px;cursor:pointer;font-weight:600;font-size:14px;color:var(--muted)}
-.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
-.me{display:flex;align-items:center;gap:8px;font-size:14px}
-.avatar{width:32px;height:32px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-weight:700;flex:none}
-.star{color:#f2b01e}
-.proto{background:var(--warn-soft);color:var(--warn);font-size:13px;text-align:center;padding:5px 16px}
-
-main{max-width:980px;margin:0 auto;padding:16px;display:grid;gap:16px}
-.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
-.tabs button{flex:none;border:1px solid var(--line);background:var(--surface);padding:8px 14px;border-radius:10px;cursor:pointer;font-weight:600;font-size:14px;color:var(--muted)}
-.tabs button[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:12px;margin-left:4px;text-align:center}
-
+.wrap{max-width:640px;margin:0 auto;padding:16px 16px calc(96px + var(--safe-b))}
+.wrap.admin{max-width:960px;padding-bottom:40px}
+.muted{color:var(--muted)} .small{font-size:.86rem} .tiny{font-size:.76rem}
+.ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)} .acc{color:var(--accent)}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px}
-.board-head{display:grid;gap:12px}
-.board-head .row select{padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface)}
-.muted{color:var(--muted)}
-.small{font-size:13px}
-.pill{display:inline-flex;align-items:center;gap:4px;padding:2px 10px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap}
-.pill.ok{background:var(--ok-soft);color:var(--ok)}
-.pill.warn{background:var(--warn-soft);color:var(--warn)}
-.pill.bad{background:var(--bad-soft);color:var(--bad)}
-.pill.neutral{background:var(--surface-2);color:var(--muted)}
-.pill.acc{background:var(--accent-soft);color:var(--accent)}
+.row>*{min-width:0}
+.grow{flex:1 1 auto}
+.stack>*+*{margin-top:12px}
+.sec{margin-top:22px}
+.sec>h2,.sec>h3{margin-bottom:10px}
 
-.progress{height:8px;background:var(--surface-2);border-radius:99px;overflow:hidden}
-.progress i{display:block;height:100%;background:var(--accent);border-radius:99px}
+/* แผ่นพื้น */
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px}
+.panel.flat{background:transparent}
+.note{border-left:3px solid var(--accent);padding:10px 12px;background:rgba(34,211,238,.08);border-radius:0 var(--r-sm) var(--r-sm) 0}
+.note.warnbox{border-color:var(--warn);background:rgba(251,191,36,.08)}
 
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
-.tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
-.tile .k{font-size:13px;color:var(--muted)}
-.tile .v{font-family:var(--font-display);font-size:26px;font-weight:700}
-.tile .s{font-size:12.5px;color:var(--muted)}
-.tile.alert{border-color:var(--bad);box-shadow:inset 4px 0 0 var(--bad)}
-
-.vlist{display:grid;grid-template-columns:1fr;gap:10px}
-@media (min-width:700px){.vlist{grid-template-columns:1fr 1fr}}
-.vcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px;display:grid;grid-template-columns:auto 1fr;gap:10px 12px;align-items:start}
-.vcard.seen{border-color:var(--ok)}
-.vcard.mine{border-style:dashed}
-.thumb{width:64px;height:88px;border-radius:10px;display:grid;place-items:center;color:#fff;font-size:24px;position:relative;overflow:hidden}
-.thumb span{position:absolute;bottom:4px;left:0;right:0;text-align:center;font-size:11px;font-weight:600}
-.vtitle{font-weight:600;font-size:14.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.vmeta{font-size:13px;color:var(--muted)}
-.vact{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-
-.btn{border:1px solid var(--line);background:var(--surface);padding:9px 16px;border-radius:10px;cursor:pointer;font-weight:600;font-size:14px;min-height:40px}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+/* ปุ่ม */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:10px 18px;border-radius:999px;border:1px solid var(--line);background:var(--surface2);font-family:var(--head);font-weight:500;font-size:1rem;cursor:pointer;text-decoration:none;color:var(--text);-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 6px 20px -8px rgba(236,72,153,.7)}
+.btn.cyan{background:var(--accent);border-color:transparent;color:#06222a}
 .btn.ghost{background:transparent}
-.btn.sm{padding:5px 10px;min-height:32px;font-size:13px}
-.btn:disabled{opacity:.5;cursor:not-allowed}
-.btn.grow{flex:1}
+.btn.line{background:#06C755;border-color:transparent;color:#fff}
+.btn.danger{border-color:rgba(251,113,133,.5);color:var(--bad);background:transparent}
+.btn.sm{min-height:38px;padding:6px 14px;font-size:.9rem}
+.btn.block{width:100%}
+.btn[disabled]{opacity:.5;pointer-events:none}
+.btn.busy{opacity:.7;pointer-events:none}
+.btn.busy::after{content:'';width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 
-.field{display:grid;gap:6px}
-.field label{font-weight:600;font-size:14px}
-.input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);min-height:44px}
-textarea.input{min-height:72px;resize:vertical}
-.hint{font-size:13px;color:var(--muted)}
-.hint.warn{color:var(--warn)}
-.hint.bad{color:var(--bad)}
+/* ฟอร์ม */
+label.f{display:block;margin-top:12px}
+label.f>span{display:block;font-size:.9rem;color:var(--muted);margin-bottom:6px}
+input.i,select.i,textarea.i{width:100%;min-height:48px;padding:11px 14px;border-radius:var(--r-md);border:1px solid var(--line);background:#160d2c;font-size:16px}
+textarea.i{min-height:84px;resize:vertical}
+input.i:focus,select.i:focus,textarea.i:focus{border-color:var(--accent);outline:none}
+.hint{font-size:.82rem;color:var(--muted);margin-top:4px}
 
-.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
-table{border-collapse:collapse;width:100%;min-width:640px;font-size:14px}
-th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
-th{font-size:12.5px;color:var(--muted);font-weight:600;background:var(--surface-2);position:sticky;top:0}
-td.r,th.r{text-align:right}
-tr:last-child td{border-bottom:0}
-.trunc{max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* ชิป */
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;min-height:38px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:transparent;font-size:.9rem;cursor:pointer;white-space:nowrap}
+.chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.chip .n{opacity:.65;margin-left:4px}
 
-.chips{display:flex;gap:6px;flex-wrap:wrap}
-.chips button{border:1px solid var(--line);background:var(--surface);padding:6px 12px;border-radius:999px;cursor:pointer;font-size:13.5px;font-weight:600;color:var(--muted)}
-.chips button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+/* ป้าย */
+.tag{display:inline-block;padding:1px 9px;border-radius:999px;font-size:.76rem;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.tag.fb{color:#93c5fd;border-color:#93c5fd55}.tag.ig{color:#f9a8d4;border-color:#f9a8d455}
+.tag.adm{color:var(--accent);border-color:#22d3ee66}
+.tag.s-ok{color:var(--ok);border-color:#34d39966}.tag.s-warn{color:var(--warn);border-color:#fbbf2466}.tag.s-bad{color:var(--bad);border-color:#fb718566}
 
-.bars{display:flex;align-items:flex-end;gap:4px;height:120px;padding-top:16px}
-.bars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;height:100%;justify-content:flex-end}
-.bars i{display:block;width:100%;background:var(--accent);border-radius:4px 4px 0 0;min-height:2px;opacity:.85}
-.bars small{font-size:10.5px;color:var(--muted)}
-.bars b{font-size:10.5px;font-weight:600;color:var(--muted)}
+/* หัวบอร์ด — มาตรวัดความคืบหน้า */
+.hero{position:relative;border-radius:24px;padding:18px;background:linear-gradient(160deg,#2b1856,#1d1238 70%);border:1px solid var(--line);overflow:hidden}
+.hero .meter{display:flex;align-items:flex-end;gap:14px}
+.hero .big{font-family:var(--head);font-size:3.4rem;line-height:1;font-weight:600;letter-spacing:-.02em}
+.hero .big small{font-size:1.4rem;color:var(--muted);font-weight:400}
+.bar{height:12px;border-radius:999px;background:#120a24;overflow:hidden;margin-top:12px;border:1px solid var(--line)}
+.bar>i{display:block;height:100%;background:var(--grad);border-radius:999px;transition:width .5s ease}
+.bar.done>i{background:linear-gradient(90deg,var(--accent),var(--ok))}
+.star{position:absolute;right:16px;top:14px;color:#fbcfe8;opacity:.8;font-size:1.3rem}
 
-.cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.cmp > div{background:var(--surface-2);border-radius:10px;padding:8px 10px;font-size:14px}
-.cmp .k{font-size:12px;color:var(--muted)}
+/* รายการคลิป */
+.clips{list-style:none;margin:0;padding:0}
+.clip{padding:14px 0;border-bottom:1px solid var(--line)}
+.clip:last-child{border-bottom:0}
+.clip .name{font-weight:500;overflow-wrap:anywhere;margin:4px 0 10px}
+.clip .acts{display:flex;gap:8px}
+.clip .acts .btn{flex:1}
+.clip.seen .name{color:var(--muted)}
+.clip .proof{margin-top:10px}
+.seenmark{color:var(--ok);font-size:.82rem}
 
-.overlay{position:fixed;inset:0;background:rgba(10,12,20,.55);display:none;align-items:flex-end;justify-content:center;z-index:50;padding:0}
-.overlay.open{display:flex}
-.sheet{background:var(--surface);width:100%;max-width:560px;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px 22px;display:grid;gap:14px}
-@media (min-width:640px){.overlay{align-items:center;padding:16px}.sheet{border-radius:18px}}
-.sheet-head{display:flex;align-items:flex-start;gap:10px}
-.sheet-head h3{flex:1;font-size:18px}
-.x{border:0;background:var(--surface-2);width:34px;height:34px;border-radius:10px;cursor:pointer;font-size:18px}
-.namelist{display:flex;flex-wrap:wrap;gap:6px}
-.namelist span{background:var(--surface-2);border-radius:8px;padding:3px 8px;font-size:13px}
+/* ตาราง */
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:var(--r-md);max-width:100%}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:top}
+th{font-family:var(--head);font-weight:500;color:var(--muted);background:#170e30;position:sticky;top:0}
+td.wrap{white-space:normal;min-width:160px;overflow-wrap:anywhere}
+tr.click{cursor:pointer}
+tr.sel td{background:rgba(139,92,246,.15)}
+.num{text-align:right;font-variant-numeric:tabular-nums}
 
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s;max-width:calc(100% - 32px)}
-.toast.show{opacity:1}
-.empty{text-align:center;color:var(--muted);padding:24px}
-.sheets-note{font-size:13px;color:var(--muted);border-top:1px dashed var(--line);padding-top:10px}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* ตัวเลข */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat{padding:12px 14px;border-radius:var(--r-md);background:var(--surface);border:1px solid var(--line)}
+.stat b{display:block;font-family:var(--head);font-size:1.5rem;font-weight:500}
+.stat span{font-size:.82rem;color:var(--muted)}
 
-body{background:var(--bg);font-size:16px;line-height:1.65;font-weight:400}
-h1,h2,h3{font-weight:600;letter-spacing:0}
-h2{font-size:21px} h3{font-size:17px}
-.topbar{background:var(--head);color:var(--head-ink);border-bottom:0}
-.topbar .small,.me{color:var(--head-ink)}
-.logo-mark{background:var(--grad);color:#fff}
-.logo{font-weight:600;color:var(--head-ink)}
-.logo b{color:#fb923c}
-.avatar{background:#3a2616;color:#fdba74}
-.star{color:#fbbf24}
-.btn{background:var(--surface);border-color:var(--line);color:var(--ink);font-size:15px;min-height:44px}
-.btn.sm{font-size:14px;min-height:36px}
-.btn.primary{background:var(--grad);border:0;color:#fff}
-.btn.primary:active{transform:translateY(1px)}
-.btn.ok{background:#15803d;border-color:#15803d;color:#fff}
-.tabs button{background:var(--surface);border-color:var(--line);color:var(--muted);font-size:15px}
-.tabs button[aria-selected="true"]{background:var(--grad);border-color:transparent;color:#fff}
-.chips button{background:var(--surface);font-size:14px}
-.chips button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:#9a3412}
-.progress i,.bars i{background:var(--grad)}
-.badge{background:#b91c1c;color:#fff}
-.pill{font-size:13px}
-.pill.acc{background:var(--accent-soft);color:#9a3412}
-.small,.hint,.vmeta,.tile .s,.tile .k,.cmp .k{font-size:14px}
-.vtitle{font-size:16px}
-th{font-size:13.5px}
-table{font-size:15px}
-.vcard.seen{border-color:#86efac}
-.input,select,textarea{font-size:16px;background:#fff}
-.input:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px rgba(234,88,12,.2)}
-.toast{background:var(--head);color:var(--head-ink)}
-.proto{display:none}
-a{color:#c2410c}
+/* กราฟรายชั่วโมง */
+.hours{display:grid;grid-template-columns:repeat(24,1fr);gap:3px;align-items:end;height:120px;padding-top:6px}
+.hours i{display:block;background:var(--grad);border-radius:4px 4px 0 0;min-height:2px}
+.hours-x{display:grid;grid-template-columns:repeat(24,1fr);font-size:.62rem;color:var(--muted);text-align:center}
 
-main > *, #pane > *{min-width:0}
-#pane{display:grid;gap:12px}
-.auth{max-width:420px;margin:24px auto;display:grid;gap:16px}
-.auth .card{display:grid;gap:14px}
-.linkbtn{background:none;border:0;color:var(--accent);font-weight:600;cursor:pointer;padding:0;text-decoration:underline}
-.loading{position:fixed;top:0;left:0;right:0;height:3px;background:var(--accent);transform-origin:left;animation:load 1s ease-in-out infinite;display:none;z-index:70}
-.loading.on{display:block}
-@keyframes load{0%{transform:scaleX(0)}50%{transform:scaleX(.7)}100%{transform:scaleX(1);opacity:0}}
-.err{background:var(--bad-soft);color:var(--bad);border-radius:10px;padding:10px 12px;font-size:14px}
-.okbox{background:var(--ok-soft);color:var(--ok);border-radius:10px;padding:10px 12px;font-size:14px}
-.qr{background:#fff;padding:14px;border-radius:12px;display:inline-block;justify-self:center}
-.mono{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em}
-.check{display:flex;gap:8px;align-items:center;font-size:14px}
-.prog{display:grid;gap:8px}
-.prog .line{display:flex;justify-content:space-between;font-size:14px}
+/* แถบล่าง */
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(20,11,38,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px 8px calc(6px + var(--safe-b))}
+.tabbar .in{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.tabbar button{background:none;border:0;min-height:54px;border-radius:14px;font-family:var(--head);font-size:.86rem;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
+.tabbar button svg{width:22px;height:22px}
+.tabbar button.on{color:var(--text);background:var(--surface2)}
+
+/* ส่วนหัว */
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.logo{font-family:var(--head);font-weight:600;font-size:1.35rem;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.idpill{font-family:var(--head);font-size:.85rem;padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);white-space:nowrap}
+
+/* แอดมิน */
+.atop{position:sticky;top:0;z-index:15;background:rgba(20,11,38,.95);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:10px 0 4px;margin:-16px -16px 14px;padding-left:16px;padding-right:16px;border-bottom:1px solid var(--line)}
+.atop .filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.atop .filters .i{min-height:42px;padding:8px 10px}
+
+/* รหัสประจำตัว */
+.idcard{text-align:center;padding:24px 16px;border-radius:24px;background:var(--grad);color:#fff}
+.idcard .id{font-family:var(--head);font-size:2.1rem;font-weight:600;letter-spacing:.02em;margin:6px 0;overflow-wrap:anywhere}
+
+/* modal & toast */
+.modal{position:fixed;inset:0;z-index:50;background:rgba(8,4,18,.7);display:flex;align-items:flex-end;justify-content:center;padding:12px}
+.modal .box{width:100%;max-width:520px;max-height:88vh;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:18px;margin-bottom:var(--safe-b)}
+@media(min-width:700px){.modal{align-items:center}}
+.toast{position:fixed;left:50%;bottom:calc(84px + var(--safe-b));transform:translateX(-50%);z-index:60;max-width:calc(100% - 32px);padding:12px 18px;border-radius:14px;background:#2d1d55;border:1px solid var(--line);box-shadow:0 10px 30px -10px #000;font-size:.95rem}
+.toast.err{border-color:var(--bad);color:#ffd6dd}
+.center{text-align:center}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.86rem;margin:16px 0 4px}.or::before,.or::after{content:'';flex:1;border-top:1px solid var(--line)}
+details.alt>summary{cursor:pointer;color:var(--muted);padding:12px 0;list-style:none;text-align:center;text-decoration:underline;text-underline-offset:3px}
+details.alt>summary::-webkit-details-marker{display:none}
+.qrbox{background:#fff;padding:12px;border-radius:14px;display:inline-block;line-height:0}
+.qrbox img,.qrbox canvas{width:200px;height:200px}
+.empty{padding:28px 12px;text-align:center;color:var(--muted)}
+.loading{padding:40px 0;text-align:center;color:var(--muted)}
+.list>div{padding:12px 0;border-bottom:1px solid var(--line)}
+.list>div:last-child{border-bottom:0}
+.break{overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div class="loading" id="loading" aria-hidden="true"></div>
-<header class="topbar">
-  <div class="topbar-in">
-    <div class="logo"><div class="logo-mark" aria-hidden="true">▶</div><span>Reel<b>life</b></span></div>
-    <div class="spacer"></div>
-    <div class="me" id="meBox"></div>
-  </div>
-</header>
-<main id="app"><div class="empty">กำลังโหลด…</div></main>
-<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="sheet" id="sheet"></div></div>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<div id="app" class="wrap"><div class="loading">กำลังโหลด…</div></div>
+<div id="layer"></div>
+
 <script>
-/* ===== ตั้งค่า: วาง Web App URL ที่ได้จากการ Deploy Apps Script ตรงนี้ ===== */
-const API_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbwysS_r2M4HxAQ7AZUQSWMUZfzyNB9-_VEJniyx0gam6LsYzxhWI5OmMNI6UIod5qSpRg/exec';
-/* ======================================================================== */
-
+'use strict';
+/* ====== ตั้งค่า ====== */
+const API_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbwmmj6Z7FoOpIrzKx8Grlg70GSzHxSDhIgw4-dgj0QFdLcpsQlbPifZacsYKQQP_Vk0kQ/exec';
 const qs = new URLSearchParams(location.search);
-const isLocal = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const isLocal = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 const API_URL = (isLocal && qs.get('api')) || API_URL_DEFAULT;
-const INVITE = qs.get('invite') || '';
+const READ_ACTIONS = new Set(['ping', 'myClipStats','inviteInfo','me','board','myHistory','adminOverview','adminBoards','adminVideo','adminAdjustments','adminMembersToday','adminSignups','adminProofs','adminMembers','adminGroups','adminSettings','adminBoardLog']);
+const TK = 'rl_token';
 
-const store = {
-  get(k) { try { return localStorage.getItem('rm_' + k); } catch (e) { return null; } },
-  set(k, v) { try { v == null ? localStorage.removeItem('rm_' + k) : localStorage.setItem('rm_' + k, v); } catch (e) {} }
+const S = { token: localStorage.getItem(TK) || '', me: null, tab: 'board', atab: 'overview', group: '', date: '', filter: 'all', q: '', page: 1, board: null, mstat: '', video: null, today: '' };
+
+/* ====== ยูทิลิตี้ ====== */
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const app = () => $('#app');
+function toast(msg, err) {
+  document.querySelectorAll('.toast').forEach(x => x.remove());
+  const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.setAttribute('role', 'status'); t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), err ? 4200 : 2600);
+}
+function modal(html) {
+  const l = $('#layer'); l.innerHTML = '<div class="modal" data-act="closeModalBg"><div class="box" role="dialog" aria-modal="true">' + html + '</div></div>';
+  const f = l.querySelector('input,button'); if (f) f.focus();
+}
+function closeModal() { $('#layer').innerHTML = ''; }
+function thai(ymd) { if (!ymd) return ''; const p = ymd.split('-'); return p[2] + '/' + p[1] + '/' + (Number(p[0]) + 543); }
+const statusTag = s => {
+  const cls = { 'ผ่านเกณฑ์': 's-ok', 'ดูไม่ครบ': 's-warn', 'ดูไม่ถึงเกณฑ์': 's-warn', 'ลงคลิปแต่ไม่ช่วย': 's-warn', 'ยังไม่ลงคลิป': 's-bad', 'ไม่เข้าเลย': 's-bad', 'ถูกล็อก': 's-bad' }[s] || '';
+  return '<span class="tag ' + cls + '">' + esc(s) + '</span>';
 };
-const S = { token: store.get('token'), me: null, view: 'login', tab: null, date: null, data: {}, page: 1, filter: 'all', search: '', memFilter: 'all' };
-try { S.me = JSON.parse(store.get('me') || 'null'); } catch (e) {}
+const platTag = p => p === 'instagram' ? '<span class="tag ig">IG</span>' : '<span class="tag fb">FB</span>';
 
-const $ = (id) => document.getElementById(id);
-const app = $('app'), overlay = $('overlay'), sheet = $('sheet');
-const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmtDate = (d) => { if (!d) return ''; const [y, m, dd] = d.split('-'); return `${+dd}/${+m}/${y}`; };
-const fmtTs = (iso) => { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? iso : d.toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
-const initial = (n) => esc([...(n || '?')][0]);
-const isSup = () => S.me && S.me.role === 'supporter';
-
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2600); }
-function openSheet(html) { sheet.innerHTML = html; overlay.classList.add('open'); const f = sheet.querySelector('input,textarea,button:not(.x)'); f && f.focus(); }
-function closeSheet() { overlay.classList.remove('open'); sheet.innerHTML = ''; }
-overlay.addEventListener('click', e => { if (e.target === overlay) closeSheet(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
-function sheetHead(title) { return `<div class="sheet-head"><h3 id="sheetTitle">${esc(title)}</h3><button class="x" data-close aria-label="ปิด">×</button></div>`; }
-
-async function copyText(txt, label) {
-  try { await navigator.clipboard.writeText(txt); toast(label || 'คัดลอกแล้ว'); }
-  catch (e) { openSheet(sheetHead('คัดลอกเอง') + `<textarea class="input" id="copyBox" rows="6" readonly>${esc(txt)}</textarea><p class="hint">กดค้างที่ข้อความแล้วเลือกคัดลอก</p>`); const b = $('copyBox'); b.focus(); b.select(); }
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+    ta.remove(); return ok;
+  }
 }
 
-/* ===== API ===== */
-let busy = 0;
-function loading(on) { busy += on ? 1 : -1; $('loading').classList.toggle('on', busy > 0); }
+/* ====== API ====== */
 async function api(action, data = {}, opt = {}) {
-  if (!API_URL || API_URL.startsWith('PASTE_')) throw new Error('ยังไม่ได้ใส่ Web App URL ในไฟล์ index.html');
-  loading(true);
-  try {
-    let res, lastErr;
-    // ส่งซ้ำอัตโนมัติเฉพาะคำสั่งที่อ่านข้อมูลอย่างเดียว คำสั่งที่บันทึกข้อมูลห้ามส่งซ้ำ (กันบันทึกสองรอบ)
-    const SAFE_RETRY = ['me', 'board', 'myHistory', 'overview', 'videos', 'videoDetail', 'members', 'allMembers', 'signups', 'proofs', 'adjustments', 'boardSettings', 'invite', 'inviteInfo'];
-    const tries = SAFE_RETRY.includes(action) ? 2 : 1;
-    for (let attempt = 0; attempt < tries; attempt++) {
-      try {
-        res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action, token: S.token, ...data }), redirect: 'follow' });
-        break;
-      } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 800)); }
+  if (!/^https?:\/\//.test(API_URL)) throw new Error('ยังไม่ได้ตั้งค่าที่อยู่หลังบ้าน (API_URL_DEFAULT ใน index.html)');
+  const body = JSON.stringify(Object.assign({ action, token: opt.token || S.token }, data));
+  const tries = READ_ACTIONS.has(action) ? 2 : 1; // คำสั่งที่บันทึกข้อมูลห้ามส่งซ้ำอัตโนมัติ
+  let lastErr;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body, redirect: 'follow' });
+      const j = await res.json();
+      if (!j.ok) {
+        const e = new Error(j.error || 'เกิดข้อผิดพลาด'); e.code = j.code;
+        if (j.code === 'AUTH' && !opt.noAuthRedirect) { logoutLocal(); render(); }
+        if (j.code === 'MUSTCHANGE' && S.me) { S.me.mustChange = true; render(); }
+        if (j.code === 'PENDING' && S.me) { S.me.status = 'pending'; render(); }
+        throw e;
+      }
+      return j.data;
+    } catch (e) {
+      lastErr = e;
+      if (e.code) throw e;
+      if (i + 1 < tries) await new Promise(r => setTimeout(r, 700));
     }
-    if (!res) throw new Error(tries > 1 ? 'เชื่อมต่อไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่' : 'ระบบตอบกลับช้า ไม่แน่ใจว่าบันทึกแล้วหรือยัง รีเฟรชหน้าเพื่อเช็กก่อนกดซ้ำ');
-    const j = await res.json();
-    if (!j.ok) {
-      if (j.code === 'AUTH' && !opt.noRedirect) { logoutLocal(); render(); }
-      if (j.code === 'MUST_CHANGE') { S.view = 'changepw'; S.me = { ...(S.me || {}), mustChange: true }; render(); }
-      const e = new Error(j.error); e.code = j.code; throw e;
-    }
-    return j.data;
-  } finally { loading(false); }
-}
-function logoutLocal() { S.groups = null; S.dates = null; S.group = null; S.token = null; S.me = null; store.set('token', null); store.set('me', null); S.view = 'login'; S.data = {}; }
-
-/* ===== Auth screens ===== */
-function viewLogin(msg) {
-  return `<section class="auth">
-    <div class="card"><h2>เข้าสู่ระบบ</h2>
-      ${msg ? `<div class="okbox">${esc(msg)}</div>` : ''}
-      <div class="err" id="authErr" hidden></div>
-      <form id="loginForm" class="auth-form" style="display:grid;gap:12px">
-        <div class="field"><label for="lUser">ชื่อผู้ใช้</label><input class="input" id="lUser" autocomplete="username" autocapitalize="none" required></div>
-        <div class="field"><label for="lPass">รหัสผ่าน</label><input class="input" id="lPass" type="password" autocomplete="current-password" required></div>
-        <button class="btn primary" type="submit">เข้าสู่ระบบ</button>
-      </form>
-      <p class="hint" style="margin:0">ลืมรหัสผ่าน แจ้งแอดมิน (Supporter) ให้รีเซ็ตรหัสให้</p>
-    </div>
-    <p class="small muted" style="text-align:center">ยังไม่มีบัญชี? สแกน QR สมัครสมาชิกจากแอดมิน</p>
-  </section>`;
-}
-function viewRegister() {
-  return `<section class="auth"><div class="card"><h2>สมัครสมาชิก</h2>${S.inviteGroup ? `<div class="okbox">คุณกำลังสมัครเข้า <b>${esc(S.inviteGroup)}</b></div>` : ''}
-    <div class="err" id="authErr" hidden></div>
-    <form id="regForm" style="display:grid;gap:12px">
-      <div class="field"><label for="rUser">ชื่อผู้ใช้ (ใช้ตอนเข้าสู่ระบบ)</label><input class="input" id="rUser" autocomplete="username" autocapitalize="none" required pattern="[A-Za-z0-9_]{4,20}"><div class="hint">a-z, 0-9 หรือ _ ยาว 4–20 ตัว</div></div>
-      <div class="field"><label for="rPass">รหัสผ่าน</label><input class="input" id="rPass" type="password" autocomplete="new-password" required minlength="8"><div class="hint">อย่างน้อย 8 ตัว</div></div>
-      <div class="field"><label for="rPass2">ยืนยันรหัสผ่าน</label><input class="input" id="rPass2" type="password" autocomplete="new-password" required></div>
-      <div class="field"><label for="rName">ชื่อที่แสดงในระบบ</label><input class="input" id="rName" required maxlength="40"></div>
-      <div class="field"><label for="rFb">ชื่อเฟส (Facebook)</label><input class="input" id="rFb" required maxlength="60"></div>
-      <div class="field"><label for="rContact">เบอร์โทร หรือ LINE ID (ไม่บังคับ)</label><input class="input" id="rContact" maxlength="40"></div>
-      <button class="btn primary" type="submit">สมัคร</button>
-    </form>
-    <button class="linkbtn" data-view="login">มีบัญชีแล้ว เข้าสู่ระบบ</button>
-  </div></section>`;
-}
-function viewChangePw() {
-  const forced = S.me && S.me.mustChange;
-  return `<section class="auth"><div class="card"><h2>${forced ? 'ตั้งรหัสผ่านใหม่' : 'เปลี่ยนรหัสผ่าน'}</h2>
-    ${forced ? '<div class="okbox">คุณเข้าสู่ระบบด้วยรหัสชั่วคราว กรุณาตั้งรหัสผ่านใหม่ก่อนใช้งาน</div>' : ''}
-    <div class="err" id="authErr" hidden></div>
-    <form id="pwForm" style="display:grid;gap:12px">
-      ${forced ? '' : '<div class="field"><label for="pOld">รหัสผ่านเดิม</label><input class="input" id="pOld" type="password" autocomplete="current-password" required></div>'}
-      <div class="field"><label for="pNew">รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)</label><input class="input" id="pNew" type="password" autocomplete="new-password" required minlength="8"></div>
-      <div class="field"><label for="pNew2">ยืนยันรหัสผ่านใหม่</label><input class="input" id="pNew2" type="password" autocomplete="new-password" required></div>
-      <button class="btn primary" type="submit">บันทึกรหัสผ่าน</button>
-    </form>
-    ${forced ? '<button class="linkbtn" data-logout="1">ออกจากระบบ</button>' : '<button class="linkbtn" data-back="1">ย้อนกลับ</button>'}
-  </div></section>`;
-}
-function showAuthErr(m) { const e = $('authErr'); if (e) { e.hidden = false; e.textContent = m; } else toast(m); }
-
-/* ===== Tabs ===== */
-const MEMBER_TABS = [['board', 'บอร์ดวันนี้'], ['post', 'ลงคลิปของฉัน'], ['history', 'ประวัติของฉัน'], ['account', 'บัญชี']];
-const SUP_TABS = [['overview', 'ภาพรวม'], ['board', 'บอร์ด'], ['post', 'ลงคลิป'], ['settings', 'ตั้งค่าบอร์ด'], ['videos', 'รายคลิป'], ['today', 'สมาชิกวันนี้'], ['signups', 'ผู้สมัครใหม่'], ['proofs', 'ตรวจหลักฐาน'], ['members', 'สมาชิกทั้งหมด'], ['adjust', 'ปรับยอด'], ['groups', 'จัดการกลุ่ม'], ['account', 'บัญชี']];
-
-function renderMe() {
-  const box = $('meBox');
-  if (!S.me || !S.token) { box.innerHTML = ''; return; }
-  box.innerHTML = `<span class="star" aria-hidden="true">★</span><div class="avatar">${initial(S.me.displayName)}</div><span class="small">${esc(S.me.displayName)}${isSup() ? ' <span class="pill acc">แอดมิน</span>' : ''}</span>`;
-}
-
-render.seq = 0;
-async function render() {
-  render.seq++;
-  renderMe();
-  if (S.view === 'register') { app.innerHTML = viewRegister(); return; }
-  if (!S.token) { app.innerHTML = S.view === 'register' ? viewRegister() : viewLogin(S.flash); S.flash = null; return; }
-  if (S.view === 'changepw' || (S.me && S.me.mustChange)) { app.innerHTML = viewChangePw(); return; }
-  const tabs = isSup() ? SUP_TABS : MEMBER_TABS;
-  if (!S.tab || !tabs.some(t => t[0] === S.tab)) S.tab = tabs[0][0];
-  const badge = S.badges || {};
-  app.innerHTML = `<div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${S.tab === k}" data-tab="${k}">${l}${badge[k] ? `<span class="badge num">${badge[k]}</span>` : ''}</button>`).join('')}</div><div id="pane"><div class="empty">กำลังโหลด…</div></div>`;
-  const pane = $('pane'), seq = ++render.seq;
-  try { const html = await PANES[S.tab](); if (seq === render.seq && pane.isConnected) { pane.innerHTML = html; afterPane(); } }
-  catch (e) { if (seq === render.seq && pane.isConnected) pane.innerHTML = `<div class="err">${esc(e.message)}</div><button class="btn" data-reload="1" style="margin-top:10px">ลองใหม่</button>`; }
-}
-function afterPane() {
-  const q = $('qrBox');
-  if (q && q.dataset.url && window.QRCode) { q.innerHTML = ''; new QRCode(q, { text: q.dataset.url, width: 240, height: 240, correctLevel: QRCode.CorrectLevel.M }); }
-}
-async function refresh() { if (S.token && !(S.me && S.me.mustChange)) { await render(); } }
-
-function dateSelect(list) {
-  list = (list || []).map(x => typeof x === 'string' ? x : x.date);
-  if (S.date && !list.includes(S.date)) list.unshift(S.date);
-  if (!list.length) return '';
-  return `<select class="input" style="width:auto" id="dateSel" aria-label="เลือกวันที่">${list.map(d => `<option value="${d}" ${d === S.date ? 'selected' : ''}>${fmtDate(d)}${d === todayStr() ? ' (วันนี้)' : ''}</option>`).join('')}</select>`;
-}
-async function loadGroups(force) {
-  if (!S.groups || force) { const r = await api('groups'); S.groups = r.groups; S.siteUrl = r.siteUrl; S.noGroup = r.noGroup; }
-  const active = S.groups.filter(g => g.status === 'active');
-  if (!S.group || !active.some(g => g.groupId === S.group)) S.group = (active[0] || {}).groupId;
-  return S.groups;
-}
-function groupSelect() {
-  const list = (S.groups || []).filter(g => g.status === 'active');
-  return `<select class="input" style="width:auto" id="groupSel" aria-label="เลือกกลุ่ม">${list.map(g => `<option value="${g.groupId}" ${g.groupId === S.group ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>`;
-}
-function groupName(id) { const g = (S.groups || []).find(x => x.groupId === id); return g ? g.name : ''; }
-function adminHead(title, dates) { return `<div class="row"><h2 style="flex:1;min-width:140px">${title}</h2>${groupSelect()}${dateSelect(dates || S.dates)}</div>`; }
-async function loadDates() { if (!S.dates) { const r = await api('boardSettings', { groupId: S.group }); S.dates = r.dates; } }
-const statusMeta = { done: ['ผ่านเกณฑ์', 'ok'], low: ['ดูไม่ถึงเกณฑ์', 'warn'], nopost: ['ยังไม่ลงคลิป', 'warn'], nohelp: ['ลงคลิปแต่ไม่ช่วย', 'bad'], none: ['ไม่เข้าเลย', 'bad'] };
-
-/* ===== Panes ===== */
-const PANES = {
-  async board() {
-    if (isSup()) await loadGroups();
-    const d = await api('board', { date: S.date || undefined, groupId: isSup() ? S.group : undefined });
-    S.data.board = d; S.date = d.date;
-    const moveBanner = d.move ? `<div class="okbox">แอดมินย้ายคุณไป <b>${esc(d.move.toName)}</b> มีผลตั้งแต่ ${fmtDate(d.move.from)} วันนี้ยังทำงานในกลุ่มเดิมตามปกติ</div>` : '';
-    if (d.noGroup) return `<div class="card empty">บัญชีของคุณยังไม่มีกลุ่ม แจ้งแอดมินให้จัดกลุ่มก่อน แล้วรีเฟรชหน้านี้</div>`;
-    if (!d.exists) return `${isSup() ? `<div class="row">${groupSelect()}</div>` : ''}<div class="card empty">ยังไม่มีบอร์ดของ ${esc(d.groupName)} วันที่ ${fmtDate(d.date)}</div>`;
-    const st = d.state, p = d.progress;
-    let list = d.videos.slice();
-    const q = S.search.trim().toLowerCase();
-    if (q) list = list.filter(v => (v.productName + v.owner).toLowerCase().includes(q));
-    if (S.filter === 'unseen') list = list.filter(v => !v.mine && !v.myClicks);
-    if (S.filter === 'seen') list = list.filter(v => v.myClicks);
-    if (S.filter === 'sup') list = list.filter(v => v.ownerIsSupporter);
-    list.sort((a, b) => (!!a.myClicks - !!b.myClicks) || (b.ownerIsSupporter - a.ownerIsSupporter) || String(a.postedAt).localeCompare(String(b.postedAt)));
-    const shown = list.slice(0, S.page * 40);
-    const statusPill = st.open ? (st.canWatch ? '<span class="pill ok">บอร์ดเปิดอยู่</span>' : '<span class="pill bad">หมดเวลาดูคลิป</span>') : '<span class="pill neutral">บอร์ดปิดแล้ว</span>';
-    const pct = p.need ? Math.min(100, Math.round(p.watched / p.need * 100)) : 0;
-    return `${moveBanner}<section class="card board-head">
-      <div class="row"><div style="flex:1;min-width:150px"><div class="small muted">${esc(d.groupName)}</div><h2>บอร์ด ${fmtDate(d.date)}</h2></div>${isSup() ? groupSelect() : ''}${statusPill}</div>
-      ${st.open ? `<div class="small muted">ลงคลิปได้ถึง ${esc(st.postUntil)} • กดดูได้ถึง ${esc(st.watchUntil)} • ${d.videos.length} คลิป</div>` : ''}
-      ${isSup() ? '<div class="small muted">มุมมองแอดมิน: กดดูได้ แต่ไม่นับคลิก</div>' : `<div class="prog">
-        <div class="line"><span>ลงคลิปของฉัน</span><b>${p.posted ? '✓ ลงแล้ว' : '✗ ยังไม่ลง'}</b></div>
-        <div class="line"><span>ดูคลิปในกลุ่ม (รวมคลิปแอดมิน)</span><b class="num">${p.watched} / ${p.need}</b></div>
-        <div class="progress"><i style="width:${pct}%"></i></div>
-        <div>${p.passed ? '<span class="pill ok">วันนี้ผ่านเกณฑ์แล้ว</span>' : '<span class="pill warn">ยังไม่ผ่านเกณฑ์</span>'}</div>
-      </div>`}
-      ${!p.posted && st.canPost && !isSup() ? '<button class="btn primary" data-tab="post">+ ลงคลิปของวันนี้</button>' : ''}
-      <input class="input" id="vSearch" placeholder="ค้นหาชื่อสินค้า หรือชื่อคนลง" value="${esc(S.search)}">
-      <div class="chips" role="group" aria-label="กรองคลิป">${[['all', 'ทั้งหมด'], ['unseen', 'ยังไม่ดู'], ['seen', 'ดูแล้ว'], ['sup', 'คลิปแอดมิน']].map(([k, l]) => `<button aria-pressed="${S.filter === k}" data-filter="${k}">${l}</button>`).join('')}</div>
-    </section>
-    <section class="vlist">${shown.map(v => vcard(v, st)).join('') || '<div class="card empty">ไม่มีคลิปตามที่กรอง</div>'}</section>
-    ${list.length > shown.length ? `<button class="btn" data-more="1">แสดงเพิ่ม (เหลือ ${list.length - shown.length} คลิป)</button>` : ''}`;
-  },
-
-  async post() {
-    if (isSup()) await loadGroups();
-    const d = await api('board', { groupId: isSup() ? S.group : undefined });
-    S.data.board = d;
-    if (d.noGroup) return '<div class="card empty">บัญชีของคุณยังไม่มีกลุ่ม แจ้งแอดมินให้จัดกลุ่มก่อน</div>';
-    if (!d.exists) return '<div class="card empty">ยังไม่มีบอร์ดวันนี้</div>';
-    const mine = (d.videos || []).filter(v => v.mine);
-    const st = d.state || {};
-    const limit = isSup() ? 6 : st.perPerson || 1;
-    let h = mine.map(v => `<section class="card" style="display:grid;gap:8px"><div class="row"><b style="flex:1">${esc(v.productName)}</b><span class="pill ok">${isSup() ? 'ขึ้นทุกกลุ่ม' : 'อยู่ในบอร์ด'}</span></div>
-      <div class="small muted">ลงเมื่อ ${esc(v.postedAt)}${isSup() ? '' : ` • คนดูไม่ซ้ำ <b class="num">${v.viewers}</b> คน`}</div>
-      <div class="small" style="word-break:break-all">ลิงก์ของคุณ: <a href="${esc(v.link)}" target="_blank" rel="noopener">${esc(v.link)}</a></div></section>`).join('');
-    if (mine.length >= limit) return h + `<p class="hint">วันนี้ลงครบ ${limit} คลิปแล้ว</p>`;
-    if (!st.open) return h + '<div class="card empty">บอร์ดวันนี้ปิดแล้ว</div>';
-    if (!st.canPost && !isSup()) return h + `<div class="card empty">${st.full ? 'บอร์ดเต็มแล้ว' : `หมดเวลาลงคลิปแล้ว (ลงได้ถึง ${esc(st.postUntil)})`}</div>`;
-    return h + `<section class="card" style="display:grid;gap:14px"><h2>ลงคลิป${isSup() ? ' (ขึ้นทุกกลุ่ม)' : ' ' + esc(d.groupName)}</h2>
-      <div class="small muted">ลงได้อีก ${limit - mine.length} คลิป${isSup() ? ' • คลิปของแอดมินจะขึ้นในบอร์ดของทุกกลุ่มพร้อมกัน' : ` • ถึง ${esc(st.postUntil)} น.`}</div>
-      <div class="err" id="postErr" hidden></div>
-      <div class="field"><label for="pLink">ลิงก์ Facebook Reel</label><input class="input" id="pLink" inputmode="url" placeholder="https://www.facebook.com/reel/..."><div class="hint">คนอื่นจะไม่เห็นลิงก์นี้ เห็นแค่ปุ่ม "ดูคลิป"</div></div>
-      <div class="field"><label for="pName">ชื่อสินค้าในตะกร้า (คัดลอกจาก Shopee)</label><textarea class="input" id="pName" placeholder="แตะค้างที่ชื่อสินค้าใน Shopee > คัดลอก > วางที่นี่"></textarea><div class="hint" id="pNameHint">ห้ามพิมพ์ชื่อเอง คนที่มาดูจะเทียบกับชื่อนี้</div></div>
-      <button class="btn primary" id="pSubmit">ลงคลิป</button></section>`;
-  },
-
-  async history() {
-    const rows = await api('myHistory');
-    return `<h2 style="margin-bottom:10px">ประวัติของฉัน</h2><div class="tbl-wrap"><table><thead><tr><th>บอร์ด</th><th>กลุ่ม</th><th>ลงคลิป</th><th class="r">คนดูคลิปฉัน</th><th class="r">ฉันดูคลิป</th><th>ผล</th></tr></thead><tbody>
-      ${rows.map(r => `<tr><td>${fmtDate(r.date)}</td><td>${esc(r.groupName || '-')}</td><td>${r.posted ? '<span class="pill ok">ลงแล้ว</span>' : '<span class="pill warn">ไม่ได้ลง</span>'}</td><td class="r num">${r.myClips.map(c => c.uniq == null ? '-' : c.uniq).join(', ') || '-'}</td><td class="r num">${r.watched}</td><td>${r.passed == null ? '<span class="muted small">วันนี้</span>' : r.passed ? '<span class="pill ok">ผ่าน</span>' : '<span class="pill bad">ไม่ผ่าน</span>'}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">ยังไม่มีประวัติ</td></tr>'}
-      </tbody></table></div>`;
-  },
-
-  async account() {
-    const m = await api('me'); S.me = m; store.set('me', JSON.stringify(m));
-    return `<section class="card" style="display:grid;gap:10px"><h2>บัญชีของฉัน</h2>
-      <div class="cmp"><div><div class="k">รหัสสมาชิก</div><b>${esc(m.memberId)}</b></div><div><div class="k">ชื่อผู้ใช้</div><b>${esc(m.username)}</b></div><div><div class="k">ชื่อที่แสดง</div>${esc(m.displayName)}</div><div><div class="k">ชื่อเฟส</div>${esc(m.fbName || '-')}</div>
-      ${isSup() ? '' : `<div><div class="k">กลุ่ม</div><b>${esc(m.groupName || 'ยังไม่มีกลุ่ม')}</b>${m.move ? `<div class="small muted">ย้ายไป ${esc(m.move.toName)} ตั้งแต่ ${fmtDate(m.move.from)}</div>` : ''}</div>`}</div>
-      <p class="hint" style="margin:0">${isSup() ? '' : 'ต้องการย้ายกลุ่ม แจ้งแอดมิน การย้ายมีผลวันถัดไป'}</p>
-      <div class="row"><button class="btn" data-view="changepw">เปลี่ยนรหัสผ่าน</button><button class="btn" data-logout="1" style="color:var(--bad)">ออกจากระบบ</button></div></section>`;
-  },
-
-  /* ---------- Supporter ---------- */
-  async overview() {
-    await loadGroups();
-    const d = await api('overview', { date: S.date || undefined, groupId: S.group });
-    S.date = d.date; S.dates = d.boards; S.badges = { signups: d.signups, proofs: d.tiles ? d.tiles.pendingProofs : 0 };
-    const sumTbl = `<div class="tbl-wrap"><table style="min-width:560px"><thead><tr><th>กลุ่ม</th><th class="r">คลิป</th><th class="r">สมาชิก</th><th class="r">ผ่าน</th><th class="r">ต้องตาม</th><th class="r">คลิก</th><th></th></tr></thead><tbody>
-      ${d.summary.map(s => `<tr style="${s.groupId === S.group ? 'background:var(--accent-soft)' : ''}"><td><b>${esc(s.name)}</b>${s.exists ? (s.open ? '' : ' <span class="pill neutral">ปิด</span>') : ' <span class="pill neutral">ไม่มีบอร์ด</span>'}</td>
-        <td class="r num">${s.exists ? s.videos : '-'}</td><td class="r num">${s.exists ? s.members : '-'}</td><td class="r num" style="color:var(--ok)">${s.exists ? s.done : '-'}</td><td class="r num" style="color:${s.follow ? 'var(--bad)' : 'inherit'}">${s.exists ? s.follow : '-'}</td><td class="r num">${s.exists ? s.clicks : '-'}</td>
-        <td><button class="btn sm" data-pickgroup="${s.groupId}">ดู</button></td></tr>`).join('')}
-      </tbody></table></div>`;
-    const head = `<div class="row"><h2 style="flex:1">ภาพรวมทุกกลุ่ม</h2>${dateSelect(d.boards)}</div>${d.signups ? `<button class="okbox" data-tab="signups" style="border:0;text-align:left;cursor:pointer">มีผู้สมัครใหม่รออนุมัติ ${d.signups} คน → กดเพื่อดู</button>` : ''}${sumTbl}`;
-    if (!d.exists) return `${head}<div class="card empty">${esc(groupName(S.group))} ไม่มีบอร์ดของวันที่ ${fmtDate(d.date)}</div>`;
-    const t = d.tiles, c = d.counts, hrs = d.hours.slice(6, 24), mx = Math.max(1, ...hrs);
-    const need = (c.none || 0) + (c.nohelp || 0) + (c.nopost || 0) + (c.low || 0);
-    return `${head}
-    <div class="row" style="margin-top:6px"><h2 style="flex:1">${esc(groupName(S.group))}</h2>${groupSelect()}</div>
-    <section class="tiles">
-      <div class="tile"><div class="k">คลิปในบอร์ด</div><div class="v num">${t.videos}</div><div class="s">ของแอดมิน ${t.supVideos} • ${d.state.open ? 'บอร์ดเปิดอยู่' : 'บอร์ดปิดแล้ว'}</div></div>
-      <div class="tile"><div class="k">คลิกรวม</div><div class="v num">${t.total.toLocaleString()}</div><div class="s">ไม่ซ้ำ ${t.uniq.toLocaleString()} • คัดลอก ${t.copy}</div></div>
-      <div class="tile"><div class="k">เข้าบอร์ดแล้ว</div><div class="v num">${t.visits}</div><div class="s">จากสมาชิก ${t.members} คน</div></div>
-      <div class="tile"><div class="k">ผ่านเกณฑ์</div><div class="v num" style="color:var(--ok)">${c.done || 0}</div><div class="s">ดู ≥ ${d.criteria.minWatch} คลิป (รวมคลิปแอดมิน)</div></div>
-      <div class="tile ${need ? 'alert' : ''}"><div class="k">ต้องตาม</div><div class="v num" style="color:var(--bad)">${need}</div><div class="s">กดดูรายชื่อด้านล่าง</div></div>
-      <div class="tile"><div class="k">หลักฐานรอตรวจ</div><div class="v num" style="color:var(--warn)">${t.pendingProofs}</div><div class="s">ของกลุ่มนี้</div></div>
-    </section>
-    <section class="card" style="display:grid;gap:10px"><h3>สถานะสมาชิกวันนี้</h3><div class="chips">${Object.keys(statusMeta).map(k => `<button data-gotoday="${k}"><span class="pill ${statusMeta[k][1]}">${statusMeta[k][0]}</span> <span class="num">${c[k] || 0}</span></button>`).join('')}</div></section>
-    <section class="card"><h3>คลิกตามช่วงเวลา</h3><div class="bars" role="img" aria-label="คลิกรายชั่วโมง">${hrs.map((n, i) => `<div><b class="num">${n || ''}</b><i style="height:${Math.round(n / mx * 85)}%"></i><small>${6 + i}</small></div>`).join('')}</div></section>
-    <section class="card" style="display:grid;gap:8px"><h3>คลิปที่คนดูน้อยสุด</h3>${d.lowest.map(v => `<div class="row small"><span style="flex:1;min-width:0" class="trunc">${esc(v.productName)} <span class="muted">• ${esc(v.owner)}</span></span><span class="num">${v.uniq} คน</span><button class="btn sm" data-detail="${v.videoId}">รายชื่อ</button></div>`).join('') || '<span class="muted small">ยังไม่มีคลิป</span>'}</section>`;
-  },
-
-  async settings() {
-    await loadGroups();
-    const d = await api('boardSettings', { date: S.date || undefined, groupId: S.group });
-    S.date = d.date; S.dates = d.dates;
-    const b = d.board, st = d.state, df = d.defaults, isToday = d.date === d.today;
-    const auto = String(df.autoCreate).toUpperCase() === 'TRUE';
-    const boardsTbl = `<div class="tbl-wrap"><table style="min-width:520px"><thead><tr><th>บอร์ด ${esc(groupName(S.group))}</th><th>สถานะ</th><th class="r">คลิป</th><th>สร้างโดย</th><th></th></tr></thead><tbody>${d.boards.map(x => `<tr><td>${fmtDate(x.date)}</td><td>${x.status === 'open' ? '<span class="pill ok">เปิด</span>' : '<span class="pill neutral">ปิด</span>'}</td><td class="r num">${x.videos}/${x.maxVideos}</td><td>${esc(x.createdBy)}</td><td><button class="btn sm" data-pickdate="${x.date}">เลือก</button></td></tr>`).join('')}</tbody></table></div>`;
-    const scope = `<div class="chips" role="group" aria-label="ใช้กับ"><button aria-pressed="${S.scope !== 'all'}" data-scope="group">เฉพาะ ${esc(groupName(S.group))}</button><button aria-pressed="${S.scope === 'all'}" data-scope="all">ทุกกลุ่ม</button></div>`;
-    const top = `${adminHead('ตั้งค่าบอร์ด', d.dates)}
-    <section class="card" style="display:grid;gap:10px"><div class="row"><h3 style="flex:1">การสร้างบอร์ด</h3><span class="pill ${auto ? 'ok' : 'neutral'}">${auto ? 'อัตโนมัติทุกวัน' : 'ปิดอยู่'}</span></div>
-      <p class="small" style="margin:0">ระบบเปิดบอร์ดใหม่ให้ทุกกลุ่มทุกวันหลังเที่ยงคืน ด้วยค่าเริ่มต้นด้านล่าง</p>
-      <button class="btn sm" data-autotoggle="${auto ? 'FALSE' : 'TRUE'}">${auto ? 'ปิดการสร้างอัตโนมัติ' : 'เปิดการสร้างอัตโนมัติ'}</button></section>
-    ${boardsTbl}`;
-    if (!b) return `${top}<section class="card" style="display:grid;gap:10px"><h3>${esc(groupName(S.group))} ยังไม่มีบอร์ดวันที่ ${fmtDate(d.date)}</h3>${isToday ? '<button class="btn primary" data-createboard="1">สร้างบอร์ดวันนี้</button>' : ''}</section>`;
-    return `${top}
-    <section class="card" style="display:grid;gap:14px">
-      <div class="row"><h3 style="flex:1">บอร์ด ${esc(groupName(S.group))} ${fmtDate(d.date)}</h3>${st.open ? '<span class="pill ok">เปิดอยู่</span>' : '<span class="pill neutral">ปิด</span>'}</div>
-      ${isToday ? `<div class="small muted">ปุ่มและการตั้งค่าด้านล่างใช้กับ:</div>${scope}<div class="row">${b.status === 'open' ? '<button class="btn" data-bstatus="closed" style="color:var(--bad);border-color:var(--bad)">ปิดบอร์ดก่อนเวลา</button>' : '<button class="btn ok" data-bstatus="open">เปิดบอร์ดอีกครั้ง</button>'}<button class="btn" data-extend="60">ขยายเวลา +1 ชม.</button></div>` : '<p class="hint" style="margin:0">บอร์ดย้อนหลังแก้ไม่ได้</p>'}
-      <div class="err" id="cfgErr" hidden></div>
-      <div class="cmp">
-        <div class="field"><label for="cPost">ลงคลิปได้ถึง</label><input class="input" type="time" id="cPost" value="${esc(b.postUntil)}" ${isToday ? '' : 'disabled'}></div>
-        <div class="field"><label for="cWatch">กดดูได้ถึง</label><input class="input" type="time" id="cWatch" value="${esc(b.watchUntil)}" ${isToday ? '' : 'disabled'}></div>
-        <div class="field"><label for="cMax">คลิปสูงสุดต่อบอร์ด</label><input class="input num" type="number" min="1" id="cMax" value="${esc(b.maxVideos)}" ${isToday ? '' : 'disabled'}></div>
-        <div class="field"><label for="cPer">คลิปต่อสมาชิกต่อวัน</label><input class="input num" type="number" min="1" id="cPer" value="${esc(b.perPerson)}" ${isToday ? '' : 'disabled'}></div>
-      </div>
-      <div class="hint">ตอนนี้ ${esc(st.now)} น. • คลิปสมาชิกในบอร์ด ${st.live} คลิป • ${st.canPost ? 'ยังลงคลิปได้' : 'ลงคลิปไม่ได้แล้ว'} • ${st.canWatch ? 'ยังกดดูได้' : 'กดดูไม่ได้แล้ว'}</div>
-      ${isToday ? '<label class="check"><input type="checkbox" id="cDefault" checked> ใช้ค่านี้กับบอร์ดวันถัดไปด้วย</label><button class="btn primary" data-savecfg="1">บันทึกการตั้งค่าบอร์ด</button>' : ''}
-      <button class="btn ghost" data-delboard="${d.date}" style="color:var(--bad)">ลบบอร์ดนี้ (เฉพาะ ${esc(groupName(S.group))})</button>
-    </section>
-    <section class="card" style="display:grid;gap:12px"><h3>เกณฑ์และค่าระบบ (ทุกกลุ่ม)</h3>
-      <div class="cmp">
-        <div class="field"><label for="sMin">ดูคลิปในกลุ่มอย่างน้อย</label><input class="input num" type="number" min="1" id="sMin" value="${esc(df.minWatch)}"><div class="hint">นับรวมคลิปแอดมิน ถ้าบอร์ดมีคลิปน้อยกว่านี้ เกณฑ์ลดตามจำนวนคลิปที่มี</div></div>
-        <div class="field"><label for="sSupDay">แอดมินลงคลิปได้ต่อวัน</label><input class="input num" type="number" min="1" id="sSupDay" value="${esc(df.supporterPerDay)}"></div>
-        <div class="field"><label for="sSite">ลิงก์หน้าเว็บ (ใช้ทำ QR)</label><input class="input" id="sSite" value="${esc(df.siteUrl || '')}" placeholder="https://porntaned.github.io/Reellife/"></div>
-      </div>
-      <button class="btn" data-savesys="1">บันทึกค่าระบบ</button></section>
-    <section class="card" style="display:grid;gap:6px"><h3>บันทึกการเปลี่ยนแปลง</h3>${d.log.map(l => `<div class="small"><span class="muted">${fmtTs(l.ts)}</span> • ${esc(l.groupName || '-')} • ${esc(l.by)} • ${esc(l.text)}</div>`).join('') || '<span class="muted small">ยังไม่มี</span>'}</section>`;
-  },
-
-  async videos() {
-    await loadGroups(); await loadDates();
-    const rows = await api('videos', { date: S.date || undefined, groupId: S.group });
-    let list = rows.slice();
-    const q = S.search.trim().toLowerCase();
-    if (q) list = list.filter(r => (r.productName + r.owner).toLowerCase().includes(q));
-    const key = { clicks: 'total', uniq: 'uniq', repeat: 'repeat', not: 'notClicked', order: 'n' }[S.sort || 'clicks'];
-    list.sort((a, b) => key === 'n' ? a.n - b.n : b[key] - a[key]);
-    const stp = { live: '<span class="pill ok">แสดง</span>', paused: '<span class="pill warn">พัก</span>', removed: '<span class="pill bad">ลบแล้ว</span>' };
-    const shown = list.slice(0, S.page * 100);
-    return `${adminHead('รายคลิป')}
-    <div class="row"><input class="input" id="vSearch" style="flex:1;min-width:180px" placeholder="ค้นหาสินค้า / เจ้าของ" value="${esc(S.search)}">
-    <select id="sortSel" class="input" style="width:auto" aria-label="เรียงตาม">${[['clicks', 'คลิกมากสุด'], ['uniq', 'คนไม่ซ้ำมากสุด'], ['repeat', 'คลิกซ้ำมากสุด'], ['not', 'ยังไม่กดมากสุด'], ['order', 'ลำดับที่ลง']].map(([k, l]) => `<option value="${k}" ${(S.sort || 'clicks') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-    <p class="small muted" style="margin:0">ตัวเลขทั้งหมดนับเฉพาะ ${esc(groupName(S.group))} คลิปแอดมิน (ทุกกลุ่ม) แสดงยอดของกลุ่มนี้</p>
-    <div class="tbl-wrap"><table><thead><tr><th>#</th><th>เจ้าของ</th><th>สินค้า</th><th>สถานะ</th><th class="r">คลิกรวม</th><th class="r">ไม่ซ้ำ</th><th class="r">ซ้ำ</th><th class="r">ยังไม่กด</th><th></th></tr></thead><tbody>
-    ${shown.map(r => `<tr style="${r.status === 'removed' ? 'opacity:.5' : ''}"><td class="num muted">${r.n}</td><td>${esc(r.owner)}${r.allGroups ? ' <span class="pill acc">ทุกกลุ่ม</span>' : ''}</td><td><div class="trunc" title="${esc(r.productName)}">${esc(r.productName)}</div></td><td>${stp[r.status] || esc(r.status)}</td>
-      <td class="r num"><b>${r.total}</b>${r.adj ? ` <span class="pill acc">${r.adj > 0 ? '+' : ''}${r.adj}</span>` : ''}</td><td class="r num">${r.uniq}</td><td class="r num">${r.repeat}</td><td class="r num">${r.notClicked}</td>
-      <td><div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn sm" data-detail="${r.videoId}">รายชื่อ</button><button class="btn sm" data-adjust="${r.videoId}" data-name="${esc(r.productName)}" data-total="${r.total}">ปรับยอด</button>${r.status === 'removed' ? '' : `<button class="btn sm" data-vstat="${r.videoId}" data-to="${r.status === 'live' ? 'paused' : 'live'}">${r.status === 'live' ? 'พัก' : 'แสดง'}</button><button class="btn sm" data-vdel="${r.videoId}" data-name="${esc(r.productName)}${r.allGroups ? ' (จะหายจากทุกกลุ่ม)' : ''}">ลบ</button>`}</div></td></tr>`).join('') || '<tr><td colspan="9" class="empty">ยังไม่มีคลิป</td></tr>'}
-    </tbody></table></div>${list.length > shown.length ? `<button class="btn" data-more="1">แสดงเพิ่ม (${list.length - shown.length})</button>` : ''}`;
-  },
-
-  async today() {
-    await loadGroups(); await loadDates();
-    const d = await api('members', { date: S.date || undefined, groupId: S.group });
-    const f = S.memFilter;
-    let rows = d.rows.slice();
-    if (f !== 'all') rows = rows.filter(r => r.status === f);
-    const order = { none: 0, nohelp: 1, nopost: 2, low: 3, done: 4 };
-    rows.sort((a, b) => order[a.status] - order[b.status] || a.watched - b.watched);
-    const copyTxt = `${groupName(S.group)} ${fmtDate(S.date)}\n` + rows.map(r => `${r.displayName} (${r.memberId}) - ${statusMeta[r.status][0]} ${r.watched}/${r.need}`).join('\n');
-    return `${adminHead('สมาชิกวันนี้')}
-    <div class="chips">${[['all', 'ทั้งหมด'], ...Object.keys(statusMeta).map(k => [k, statusMeta[k][0]])].map(([k, l]) => `<button aria-pressed="${f === k}" data-memfilter="${k}">${l}</button>`).join('')}</div>
-    <div class="row"><span class="small muted" style="flex:1">${rows.length} คน • เกณฑ์ ดู ≥ ${d.criteria.minWatch} คลิป (รวมคลิปแอดมิน)</span><button class="btn sm" data-copy="${esc(copyTxt)}">คัดลอกรายชื่อ</button></div>
-    <div class="tbl-wrap"><table><thead><tr><th>สมาชิก</th><th>สถานะ</th><th>ลงคลิป</th><th>เข้าบอร์ด</th><th class="r">ดูคลิป</th><th class="r">คลิปแอดมิน</th><th class="r">คนดูคลิปเขา</th></tr></thead><tbody>
-    ${rows.map(r => `<tr><td><b>${esc(r.displayName)}</b><div class="small muted">${esc(r.memberId)} • @${esc(r.fbName)}</div></td><td><span class="pill ${statusMeta[r.status][1]}">${statusMeta[r.status][0]}</span></td><td>${r.posted ? '✓ ' + esc(r.postedAt) : '—'}</td><td>${esc(r.visit || '—')}</td>
-      <td class="r num">${r.watched}/${r.need}<div class="progress" style="width:80px;margin:4px 0 0 auto"><i style="width:${r.need ? Math.min(100, Math.round(r.watched / r.need * 100)) : 0}%"></i></div></td><td class="r num">${r.supWatched}</td><td class="r num">${r.ownViewers}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">ไม่มีสมาชิกในกลุ่มนี้</td></tr>'}
-    </tbody></table></div>`;
-  },
-
-  async signups() {
-    await loadGroups();
-    const rows = await api('signups');
-    S.badges = { ...(S.badges || {}), signups: rows.length };
-    const opts = (sel) => (S.groups || []).filter(g => g.status === 'active').map(g => `<option value="${g.groupId}" ${g.groupId === sel ? 'selected' : ''}>${esc(g.name)}</option>`).join('');
-    return `<h2>ผู้สมัครใหม่ (${rows.length})</h2><section style="display:grid;gap:10px">${rows.map((r, i) => `<article class="card" style="display:grid;gap:8px">
-      <div class="row"><b style="flex:1">${esc(r.displayName)}</b><span class="small muted">${fmtTs(r.createdAt)}</span></div>
-      <div class="cmp"><div><div class="k">ชื่อผู้ใช้</div>${esc(r.username)}</div><div><div class="k">ชื่อเฟส</div>${esc(r.fbName)}</div><div><div class="k">ติดต่อ</div>${esc(r.contact || '-')}</div>
-        <div class="field"><label class="k" for="sg${i}">สมัครผ่าน QR ของ</label><select class="input" id="sg${i}">${opts(r.groupId)}</select></div></div>
-      <div class="row"><button class="btn ok grow" data-signup="${esc(r.username)}" data-approve="1" data-sel="sg${i}">อนุมัติ</button><button class="btn grow" data-signup="${esc(r.username)}" data-approve="0">ปฏิเสธ</button></div></article>`).join('') || '<div class="card empty">ไม่มีผู้สมัครรออนุมัติ</div>'}</section>`;
-  },
-
-  async proofs() {
-    await loadGroups(); await loadDates();
-    const d = await api('proofs', { date: S.date || undefined, groupId: S.group });
-    const c = d.counts;
-    const shown = d.pending.slice(0, S.page * 20);
-    return `${adminHead('ตรวจหลักฐาน')}
-    <section class="tiles"><div class="tile"><div class="k">ส่งทั้งหมด</div><div class="v num">${c.all}</div></div><div class="tile"><div class="k">ผ่านอัตโนมัติ</div><div class="v num" style="color:var(--ok)">${c.auto}</div></div><div class="tile"><div class="k">รอตรวจ</div><div class="v num" style="color:var(--warn)">${c.pending}</div></div><div class="tile"><div class="k">อนุมัติ / ปฏิเสธ</div><div class="v num">${c.approved} / ${c.rejected}</div></div></section>
-    ${d.pending.length ? `<div class="row"><span class="small muted" style="flex:1">เรียงจากตรงกันน้อยสุดก่อน</span><button class="btn sm" data-approveall="${esc(JSON.stringify(d.pending.filter(p => p.score >= 0.6).map(p => p.proofId)))}">อนุมัติทุกรายการที่ตรง ≥ 60%</button></div>` : ''}
-    <section style="display:grid;gap:10px">${shown.map(p => `<article class="card" style="display:grid;gap:10px">
-      <div class="row"><b style="flex:1">${esc(p.member)}</b><span class="pill ${p.score >= 0.6 ? 'warn' : 'bad'} num">ตรงกัน ${Math.round(p.score * 100)}%</span></div>
-      <div class="small muted">คลิปของ ${esc(p.owner)} • ${fmtTs(p.ts)}</div>
-      <div class="cmp"><div><div class="k">ที่วางมา</div>${esc(p.text)}</div><div><div class="k">ชื่อที่เจ้าของลงไว้</div>${esc(p.registered)}</div></div>
-      <div class="row"><button class="btn ok grow" data-proof="${p.proofId}" data-approve="1">อนุมัติ</button><button class="btn grow" data-proof="${p.proofId}" data-approve="0">ปฏิเสธ</button></div></article>`).join('') || '<div class="card empty">ไม่มีหลักฐานรอตรวจ</div>'}
-    ${d.pending.length > shown.length ? `<button class="btn" data-more="1">แสดงเพิ่ม (${d.pending.length - shown.length})</button>` : ''}</section>`;
-  },
-
-  async members() {
-    await loadGroups();
-    const rows = await api('allMembers');
-    const q = S.search.trim().toLowerCase();
-    const gf = S.memGroup || 'all';
-    let list = rows.filter(r => !q || (r.displayName + r.username + r.memberId + r.fbName).toLowerCase().includes(q));
-    if (gf === 'none') list = list.filter(r => r.role !== 'supporter' && !r.groupId);
-    else if (gf !== 'all') list = list.filter(r => r.groupId === gf);
-    const noGroup = rows.filter(r => r.role !== 'supporter' && !r.groupId).length;
-    return `<div class="row"><h2 style="flex:1">สมาชิกทั้งหมด (${rows.length})</h2>
-      <select class="input" style="width:auto" id="memGroupSel" aria-label="กรองกลุ่ม"><option value="all">ทุกกลุ่ม</option>${(S.groups || []).map(g => `<option value="${g.groupId}" ${gf === g.groupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}<option value="none" ${gf === 'none' ? 'selected' : ''}>ยังไม่มีกลุ่ม (${noGroup})</option></select></div>
-    ${noGroup ? `<div class="okbox">มีสมาชิก ${noGroup} คนที่ยังไม่มีกลุ่ม กด "ย้ายกลุ่ม" เพื่อจัดเข้ากลุ่ม (มีผลทันที)</div>` : ''}
-    <input class="input" id="vSearch" placeholder="ค้นหาชื่อ / ชื่อผู้ใช้ / รหัส RM" value="${esc(S.search)}">
-    <div class="tbl-wrap"><table><thead><tr><th>สมาชิก</th><th>กลุ่ม</th><th>สถานะ</th><th>ติดต่อ</th><th></th></tr></thead><tbody>
-    ${list.map(r => `<tr><td><b>${esc(r.displayName)}</b><div class="small muted">${esc(r.memberId)} • ${esc(r.username)} • @${esc(r.fbName)}</div></td>
-      <td>${r.role === 'supporter' ? '<span class="muted">ทุกกลุ่ม</span>' : r.groupName ? esc(r.groupName) : '<span class="pill warn">ยังไม่มีกลุ่ม</span>'}${r.nextGroupId ? `<div class="small" style="color:var(--accent-2)">→ ${esc(r.nextGroupName)} (${fmtDate(r.nextGroupFrom)})</div>` : ''}</td>
-      <td>${r.role === 'supporter' ? '<span class="pill acc">แอดมิน</span>' : r.status === 'active' ? '<span class="pill ok">ใช้งาน</span>' : r.status === 'suspended' ? '<span class="pill bad">ระงับ</span>' : '<span class="pill neutral">' + esc(r.status) + '</span>'}${r.locked ? ' <span class="pill warn">ล็อกชั่วคราว</span>' : ''}</td><td>${esc(r.contact || '-')}</td>
-      <td><div class="row" style="gap:6px;flex-wrap:nowrap">${r.role === 'supporter' ? '' : `<button class="btn sm" data-move="${r.memberId}" data-name="${esc(r.displayName)}" data-cur="${r.groupId}">ย้ายกลุ่ม</button><button class="btn sm" data-resetpw="${r.memberId}" data-name="${esc(r.displayName)}">รีเซ็ตรหัส</button>${r.status === 'active' ? `<button class="btn sm" data-mstat="${r.memberId}" data-to="suspended" style="color:var(--bad)">ระงับ</button>` : r.status === 'suspended' ? `<button class="btn sm" data-mstat="${r.memberId}" data-to="active">เปิดใช้งาน</button>` : ''}`}</div></td></tr>`).join('') || '<tr><td colspan="5" class="empty">ไม่พบสมาชิก</td></tr>'}
-    </tbody></table></div>`;
-  },
-
-  async adjust() {
-    await loadGroups(); await loadDates();
-    const rows = await api('adjustments', { date: S.date || undefined, groupId: S.group });
-    return `${adminHead('ประวัติปรับยอด')}<p class="small muted" style="margin:0">ปรับยอดได้จากแท็บ "รายคลิป" ทุกรายการต้องมีเหตุผล</p>
-    <div class="tbl-wrap"><table><thead><tr><th>เวลา</th><th>คลิป</th><th class="r">ปรับ</th><th>เหตุผล</th><th>โดย</th><th></th></tr></thead><tbody>
-    ${rows.map(a => `<tr><td>${fmtTs(a.ts)}</td><td><div class="trunc">${esc(a.productName)}</div></td><td class="r num"><span class="pill ${a.delta > 0 ? 'ok' : 'bad'}">${a.delta > 0 ? '+' : ''}${a.delta}</span></td><td>${esc(a.reason)}</td><td>${esc(a.by)}</td><td><button class="btn sm" data-undoadj="${a.adjId}">ยกเลิก</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">ยังไม่มีการปรับยอด</td></tr>'}
-    </tbody></table></div>`;
-  },
-
-  async groups() {
-    await loadGroups(true);
-    const base = (S.siteUrl || (location.origin + location.pathname)).replace(/\?.*$/, '');
-    const qrG = S.groups.find(g => g.groupId === (S.qrGroup || S.group)) || S.groups[0];
-    const url = qrG ? base + (base.includes('?') ? '&' : '?') + 'invite=' + encodeURIComponent(qrG.inviteCode) : '';
-    return `<h2>จัดการกลุ่ม</h2>
-    ${S.noGroup ? `<div class="okbox">มีสมาชิก ${S.noGroup} คนที่ยังไม่มีกลุ่ม จัดกลุ่มได้ที่แท็บ "สมาชิกทั้งหมด"</div>` : ''}
-    <div class="tbl-wrap"><table style="min-width:520px"><thead><tr><th>กลุ่ม</th><th class="r">สมาชิก</th><th class="r">รออนุมัติ</th><th>โค้ดเชิญ</th><th></th></tr></thead><tbody>
-    ${S.groups.map(g => `<tr style="${qrG && g.groupId === qrG.groupId ? 'background:var(--accent-soft)' : ''}"><td><b>${esc(g.name)}</b> <span class="muted small">${g.groupId}</span></td><td class="r num">${g.members}</td><td class="r num">${g.pending}</td><td class="mono">${esc(g.inviteCode)}</td>
-      <td><div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn sm" data-qrgroup="${g.groupId}">QR</button><button class="btn sm" data-renamegroup="${g.groupId}" data-name="${esc(g.name)}">เปลี่ยนชื่อ</button></div></td></tr>`).join('')}
-    </tbody></table></div>
-    ${qrG ? `<section class="card" style="display:grid;gap:12px;text-align:center"><h3>QR สมัคร ${esc(qrG.name)}</h3>
-      <p class="small muted" style="margin:0">คนที่สแกน QR นี้จะสมัครเข้า ${esc(qrG.name)} แล้วรออนุมัติที่แท็บ "ผู้สมัครใหม่"</p>
-      <div class="qr" id="qrBox" data-url="${esc(url)}"></div>
-      <div class="small muted" style="word-break:break-all">${esc(url)}</div>
-      <div class="row" style="justify-content:center"><button class="btn" data-copy="${esc(url)}">คัดลอกลิงก์สมัคร</button><button class="btn" data-saveqr="${esc(qrG.name)}">บันทึกรูป QR</button></div>
-      <button class="btn ghost" data-rotate="${qrG.groupId}" style="color:var(--bad)">เปลี่ยนโค้ดเชิญของ ${esc(qrG.name)} (QR เก่าจะใช้ไม่ได้)</button>
-      ${S.siteUrl ? '' : '<p class="hint warn" style="margin:0">ยังไม่ได้ตั้ง "ลิงก์หน้าเว็บ" ในแท็บตั้งค่าบอร์ด ตอนนี้ใช้ลิงก์ของหน้านี้แทน</p>'}</section>` : ''}
-    <section class="card" style="display:grid;gap:10px"><h3>เพิ่มกลุ่มใหม่</h3>
-      <div class="row"><input class="input" id="newGroupName" placeholder="ชื่อกลุ่ม เช่น กลุ่ม 9" style="flex:1;min-width:160px"><button class="btn primary" data-creategroup="1">เพิ่มกลุ่ม</button></div>
-      <div class="hint">ระบบสร้างโค้ดเชิญ QR และบอร์ดรายวันให้กลุ่มใหม่อัตโนมัติ</div></section>`;
   }
+  const ne = new Error(action === 'openClip' ? 'เชื่อมต่อไม่ได้ ลองกดอีกครั้ง' : 'เชื่อมต่อไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่'); ne.net = true; ne.cause = lastErr; throw ne;
+}
+async function withBusy(btn, fn) {
+  if (btn) { if (btn.classList.contains('busy')) return; btn.classList.add('busy'); }
+  try { return await fn(); }
+  catch (e) { toast(e.message, true); }
+  finally { if (btn && btn.isConnected) btn.classList.remove('busy'); }
+}
+function logoutLocal() { S.token = ''; S.me = null; S.board = null; S.boardAt = 0; localStorage.removeItem(TK); }
+function setToken(t, me) { S.token = t; localStorage.setItem(TK, t); S.me = me; }
+
+/* ====== ไอคอน ====== */
+const IC = {
+  board: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>',
+  post: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/><rect x="3" y="3" width="18" height="18" rx="5"/></svg>',
+  hist: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  acc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
 };
 
-function todayStr() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date()); }
-
-function vcard(v, st) {
-  const proofPill = v.proof === 'auto' || v.proof === 'approved' ? '<span class="pill ok">หลักฐานผ่าน</span>' : v.proof === 'rejected' ? '<span class="pill bad">หลักฐานไม่ผ่าน</span>' : v.proof === 'pending' ? '<span class="pill warn">รอตรวจ</span>' : '';
-  return `<article class="vcard ${v.myClicks ? 'seen' : ''} ${v.mine ? 'mine' : ''}">
-    <div class="thumb" style="background:linear-gradient(160deg,hsl(${hue(v.videoId)} 70% 55%),hsl(${(hue(v.videoId) + 40) % 360} 65% 35%))" aria-hidden="true">▶<span>Reel</span></div>
-    <div style="display:grid;gap:4px;min-width:0"><div class="vtitle">${esc(v.productName)}</div><div class="vmeta">${esc(v.owner)} • ${esc(v.postedAt)}</div>
-      <div class="row small" style="gap:6px">${v.ownerIsSupporter ? '<span class="pill acc">คลิปแอดมิน</span>' : ''}${v.mine ? '<span class="pill acc">คลิปของคุณ</span>' : v.myClicks ? `<span class="pill ok">ดูแล้ว${v.myClicks > 1 ? ' ×' + v.myClicks : ''}</span>` : '<span class="pill neutral">ยังไม่ดู</span>'}${proofPill}<span class="muted num">${v.viewers} คนดูแล้ว</span></div></div>
-    <div class="vact">${v.mine ? '<span class="small muted">คลิปของคุณไม่นับคลิก</span>' : st.canWatch ? `<button class="btn primary grow" data-watch="${v.videoId}">ดูคลิป ▶</button>${v.myClicks && !v.proof ? `<button class="btn" data-proofform="${v.videoId}">ส่งหลักฐาน</button>` : ''}` : '<span class="small muted">หมดเวลาดูคลิปของบอร์ดนี้</span>'}</div>
-  </article>`;
+/* ====== LINE (LIFF) ====== */
+const CFG_KEY = 'rl_cfg';
+let CFG = (() => { try { return JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); } catch (e) { return {}; } })();
+let LIFF_READY = null;
+async function loadConfig() {
+  try { const d = await api('config'); CFG = d; localStorage.setItem(CFG_KEY, JSON.stringify(d)); } catch (e) { /* ใช้ค่าเดิม */ }
+  return CFG;
 }
-function hue(id) { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
-
-/* ===== Actions ===== */
-async function doWatch(videoId) {
-  // เปิดแท็บว่างทันทีที่กด (กันเบราว์เซอร์บล็อกป๊อปอัป) แล้วค่อยใส่ลิงก์หลังระบบบันทึกคลิกแล้ว
-  let w = null;
-  try { w = window.open('', '_blank'); } catch (e) {}
-  try {
-    const d = await api('openClip', { videoId, src: 'open' });
-    if (w && !w.closed) { try { w.location.href = d.link; } catch (e) { w = null; } }
-    const v = S.data.board.videos.find(x => x.videoId === videoId);
-    if (v) v.myClicks = (v.myClicks || 0) + 1;
-    S.lastLink = { videoId, link: d.link };
-    openSheet(sheetHead('นับคลิกแล้ว') + `
-      <div class="small">${esc(v ? v.productName : '')}</div>
-      <div class="card" style="display:grid;gap:8px;background:var(--surface-2)">
-        <a class="btn primary" style="text-align:center;text-decoration:none;display:block" href="${esc(d.link)}" target="_blank" rel="noopener">${w ? 'เปิด Reel อีกครั้ง' : 'เปิด Reel ใน Facebook'}</a>
-        <button class="btn ghost small" data-copylink="1">เปิดไม่ได้? คัดลอกลิงก์ไปเปิดเอง</button>
-      </div>
-      <h3 style="font-size:16px">ดูจบแล้ว ส่งหลักฐาน</h3>${proofForm(videoId)}`);
-  } catch (e) { if (w) try { w.close(); } catch (_) {} toast(e.message); if (/หมดเวลา|ปิดแล้ว|พักไว้/.test(e.message)) refresh(); }
+function loadScript(src) {
+  return new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.charset = 'utf-8'; el.onload = res; el.onerror = () => rej(new Error('โหลดระบบ LINE ไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่')); document.head.appendChild(el); });
 }
-function proofForm(videoId) {
-  return `<div class="field"><label for="proofIn">วางชื่อสินค้าที่คัดลอกจากตะกร้า Shopee</label>
-    <textarea class="input" id="proofIn" placeholder="แตะค้างที่ชื่อสินค้าใน Shopee > คัดลอก > วางที่นี่"></textarea>
-    <div class="hint" id="proofHint">ระบบเทียบแบบยืดหยุ่น ไม่สนอีโมจิ เว้นวรรค หรือ "..."</div></div>
-    <div class="row"><button class="btn primary grow" data-sendproof="${videoId}">ส่งหลักฐาน</button><button class="btn" data-close>ไว้ทีหลัง</button></div>`;
-}
-
-document.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const f = e.target;
-  const btn = f.querySelector('button[type=submit]');
-  if (btn) btn.disabled = true;
-  try {
-    if (f.id === 'loginForm') {
-      const d = await api('login', { username: $('lUser').value.trim(), password: $('lPass').value }, { noRedirect: true });
-      S.token = d.token; S.me = d.me; store.set('token', d.token); store.set('me', JSON.stringify(d.me));
-      S.view = d.me.mustChange ? 'changepw' : 'app'; S.tab = null; S.date = null;
-      render();
-    } else if (f.id === 'regForm') {
-      if ($('rPass').value !== $('rPass2').value) throw new Error('รหัสผ่านสองช่องไม่ตรงกัน');
-      await api('register', { invite: INVITE, username: $('rUser').value.trim(), password: $('rPass').value, displayName: $('rName').value.trim(), fbName: $('rFb').value.trim(), contact: $('rContact').value.trim() });
-      S.view = 'login'; S.flash = 'สมัครเรียบร้อย รอแอดมินอนุมัติ แล้วเข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่านที่ตั้งไว้';
-      const u = new URL(location.href); u.searchParams.delete('invite'); history.replaceState(null, '', u.pathname + u.search); render();
-    } else if (f.id === 'pwForm') {
-      if ($('pNew').value !== $('pNew2').value) throw new Error('รหัสผ่านใหม่สองช่องไม่ตรงกัน');
-      await api('changePassword', { oldPassword: $('pOld') ? $('pOld').value : '', newPassword: $('pNew').value }, { noRedirect: true });
-      S.me.mustChange = false; store.set('me', JSON.stringify(S.me)); S.view = 'app'; toast('ตั้งรหัสผ่านใหม่แล้ว'); render();
-    }
-  } catch (err) {
-    if (f.id === 'pwForm' && S.me && S.me.mustChange && /รหัสผ่านเดิมไม่ถูกต้อง/.test(err.message)) {
-      try { await api('logout', {}, { noRedirect: true }); } catch (_) {}
-      logoutLocal(); S.flash = 'รหัสผ่านใหม่ถูกบันทึกไปแล้ว เข้าสู่ระบบด้วยรหัสใหม่ที่เพิ่งตั้งได้เลย'; render(); return;
-    }
-    showAuthErr(err.message);
+function initLiff() {
+  if (!CFG.liffId) return Promise.reject(new Error('ยังไม่ได้ตั้งค่าการเข้าด้วย LINE'));
+  if (!LIFF_READY) {
+    LIFF_READY = (async () => {
+      if (typeof liff === 'undefined') await loadScript('https://static.line-scdn.net/liff/edge/2/sdk.js');
+      await liff.init({ liffId: CFG.liffId });
+      return liff;
+    })();
+    LIFF_READY.catch(() => { LIFF_READY = null; });
   }
-  finally { if (btn) btn.disabled = false; }
-});
-
-document.addEventListener('click', async (e) => {
-  const t = e.target.closest('button,[data-close]');
-  if (!t) return;
-  const d = t.dataset;
+  return LIFF_READY;
+}
+const inLineApp = () => /\bLine\//i.test(navigator.userAgent);
+function cleanUrl() {
+  const u = new URL(location.href);
+  ['code', 'state', 'liffClientId', 'liffRedirectUri', 'liff.state', 'error', 'error_description', 'join'].forEach(k => u.searchParams.delete(k));
+  history.replaceState(null, '', u.pathname + u.search);
+}
+/** เริ่มเข้าด้วย LINE: mode 'login' (สมัคร/เข้า) หรือ 'link' (ผูกกับบัญชีที่ล็อกอินอยู่) */
+async function lineStart(mode, code) {
+  sessionStorage.setItem('rl_line', JSON.stringify({ mode: mode, code: code || '' }));
+  const l = await initLiff();
+  if (!l.isLoggedIn()) { l.login({ redirectUri: location.href }); return; } // ไปหน้า LINE แล้วกลับมาที่หน้านี้
+  return lineFinish();
+}
+async function lineFinish() {
+  let st = {}; try { st = JSON.parse(sessionStorage.getItem('rl_line') || '{}'); } catch (e) { st = {}; }
+  sessionStorage.removeItem('rl_line');
+  const l = await initLiff();
+  const idToken = l.getIDToken();
+  if (!idToken) throw new Error('เข้าสู่ระบบด้วย LINE ไม่สำเร็จ ลองใหม่อีกครั้ง');
   try {
-    if ('close' in d) { closeSheet(); return; }
-    if (d.tab) { S.tab = d.tab; S.page = 1; S.search = ''; closeSheet(); render(); return; }
-    if (d.view) { S.view = d.view; render(); return; }
-    if (d.back) { S.view = 'app'; render(); return; }
-    if (d.logout) { try { await api('logout', {}, { noRedirect: true }); } catch (_) {} logoutLocal(); render(); return; }
-    if (d.reload) { render(); return; }
-    if (d.filter) { S.filter = d.filter; S.page = 1; render(); return; }
-    if (d.more) { S.page++; render(); return; }
-    if (d.watch) { doWatch(d.watch); return; }
-    if (d.copylink) { if (S.lastLink) { copyText(S.lastLink.link, 'คัดลอกลิงก์แล้ว นำไปเปิดในแอป Facebook'); api('openClip', { videoId: S.lastLink.videoId, src: 'copy' }).catch(() => {}); } return; }
-    if (d.proofform) { openSheet(sheetHead('ส่งหลักฐาน') + proofForm(d.proofform)); return; }
-    if (d.sendproof) {
-      const text = $('proofIn').value.trim(); if (!text) { $('proofHint').className = 'hint bad'; $('proofHint').textContent = 'ยังไม่ได้วางชื่อสินค้า'; return; }
-      t.disabled = true;
-      const r = await api('submitProof', { videoId: d.sendproof, text });
-      closeSheet(); toast(r.status === 'auto' ? `หลักฐานผ่านอัตโนมัติ (ตรงกัน ${Math.round(r.score * 100)}%)` : `ส่งให้แอดมินตรวจ (ตรงกัน ${Math.round(r.score * 100)}%)`); render(); return;
-    }
-    if (t.id === 'pSubmit') {
-      const link = $('pLink').value.trim(), name = $('pName').value.trim(), er = $('postErr');
-      if (name.replace(/\s/g, '').length < 15 && !t.dataset.confirmed) { $('pNameHint').className = 'hint warn'; $('pNameHint').textContent = 'ชื่อสั้นเกินไป ดูเหมือนพิมพ์เอง ให้คัดลอกชื่อเต็มจาก Shopee (กดลงคลิปอีกครั้งเพื่อยืนยัน)'; t.dataset.confirmed = '1'; return; }
-      t.disabled = true;
-      try { await api('postClip', { link, productName: name }); S.data.board = null; toast('ลงคลิปแล้ว'); S.tab = 'board'; render(); }
-      catch (err) { er.hidden = false; er.textContent = err.message; t.disabled = false; }
-      return;
-    }
-    if (d.copy !== undefined) { copyText(d.copy); return; }
-    /* Supporter */
-    if (d.gotoday) { S.memFilter = d.gotoday; S.tab = 'today'; render(); return; }
-    if (d.memfilter) { S.memFilter = d.memfilter; render(); return; }
-    if (d.pickdate) { S.date = d.pickdate; render(); return; }
-    if (d.pickgroup) { S.group = d.pickgroup; render(); return; }
-    if (d.scope) { S.scope = d.scope; render(); return; }
-    if (d.qrgroup) { S.qrGroup = d.qrgroup; render(); return; }
-    if (d.creategroup) { const name = $('newGroupName').value.trim(); if (!name) { toast('ใส่ชื่อกลุ่มก่อน'); return; } const r = await api('createGroup', { name }); S.qrGroup = r.groupId; toast(r.message); S.groups = null; render(); return; }
-    if (d.renamegroup) { openSheet(sheetHead('เปลี่ยนชื่อกลุ่ม') + `<div class="field"><label for="rgName">ชื่อใหม่</label><input class="input" id="rgName" value="${esc(d.name)}"></div><button class="btn primary" data-renameok="${d.renamegroup}">บันทึก</button>`); return; }
-    if (d.renameok) { await api('renameGroup', { groupId: d.renameok, name: $('rgName').value.trim() }); closeSheet(); toast('เปลี่ยนชื่อแล้ว'); S.groups = null; render(); return; }
-    if (d.move) {
-      const opts = (S.groups || []).filter(g => g.status === 'active').map(g => `<option value="${g.groupId}" ${g.groupId === d.cur ? 'selected' : ''}>${esc(g.name)}</option>`).join('');
-      openSheet(sheetHead('ย้ายกลุ่ม: ' + d.name) + `<p class="small" style="margin:0">${d.cur ? 'ตอนนี้อยู่ ' + esc(groupName(d.cur)) + ' การย้ายจะมีผลตั้งแต่พรุ่งนี้ วันนี้ยังทำงานในกลุ่มเดิม' : 'ยังไม่มีกลุ่ม การจัดกลุ่มครั้งแรกมีผลทันที'}</p><div class="field"><label for="mvSel">ย้ายไป</label><select class="input" id="mvSel">${opts}</select></div><button class="btn primary" data-moveok="${d.move}">ยืนยัน</button>`); return;
-    }
-    if (d.moveok) { const r = await api('moveMember', { memberId: d.moveok, groupId: $('mvSel').value }); closeSheet(); toast(r.message); S.groups = null; render(); return; }
-    if (d.detail) { await showDetail(d.detail); return; }
-    if (d.adjust) { S.adjVideo = d.adjust;
-      openSheet(sheetHead('ปรับยอดคลิก') + `<div class="small">${esc(d.name)}<br><span class="muted">ยอดที่แสดงตอนนี้ ${d.total}</span></div>
-        <div class="field"><label for="adjN">เพิ่ม (+) หรือลด (−) กี่คลิก</label><div class="row"><button class="btn" data-step="-1" aria-label="ลด 1">−</button><input class="input num" id="adjN" type="number" value="0" style="width:100px;text-align:center"><button class="btn" data-step="1" aria-label="เพิ่ม 1">+</button></div></div>
-        <div class="field"><label for="adjR">เหตุผล (จำเป็น)</label><input class="input" id="adjR" placeholder="เช่น ระบบล่มช่วง 14:00"><div class="hint" id="adjHint">ไม่แก้ข้อมูลคลิกต้นฉบับ บันทึกแยกในชีต Adjustments</div></div>
-        <button class="btn primary" data-saveadj="${d.adjust}">บันทึก</button>`); return;
-    }
-    if (d.step) { const i = $('adjN'); i.value = (parseInt(i.value, 10) || 0) + (+d.step); return; }
-    if (d.saveadj) { try { await api('adjust', { videoId: d.saveadj, groupId: S.group, delta: $('adjN').value, reason: $('adjR').value }); closeSheet(); toast('ปรับยอดแล้ว'); render(); } catch (err) { $('adjHint').className = 'hint bad'; $('adjHint').textContent = err.message; } return; }
-    if (d.undoadj) { await api('undoAdjust', { adjId: d.undoadj }); toast('ยกเลิกแล้ว'); render(); return; }
-    if (d.vstat) { await api('setVideoStatus', { videoId: d.vstat, status: d.to }); toast(d.to === 'paused' ? 'พักคลิปแล้ว สมาชิกจะไม่เห็นคลิปนี้' : 'แสดงคลิปแล้ว'); render(); return; }
-    if (d.vdel) { openSheet(sheetHead('ลบคลิปนี้?') + `<p class="small" style="margin:0">${esc(d.name)}</p><p class="hint" style="margin:0">คลิปจะหายจากบอร์ด เจ้าของลงคลิปใหม่ได้ ยอดคลิกเดิมยังเก็บในชีต</p><div class="row"><button class="btn grow" style="color:var(--bad);border-color:var(--bad)" data-vdelok="${d.vdel}">ลบคลิป</button><button class="btn grow" data-close>ยกเลิก</button></div>`); return; }
-    if (d.vdelok) { await api('setVideoStatus', { videoId: d.vdelok, status: 'removed' }); closeSheet(); toast('ลบคลิปแล้ว'); render(); return; }
-    if (d.signup) { const r = await api('decideSignup', { username: d.signup, approve: d.approve === '1', groupId: d.sel && $(d.sel) ? $(d.sel).value : undefined }); toast(r.message); S.groups = null; render(); return; }
-    if (d.proof) { await api('decideProof', { proofId: d.proof, approve: d.approve === '1' }); toast(d.approve === '1' ? 'อนุมัติแล้ว' : 'ปฏิเสธแล้ว'); render(); return; }
-    if (d.approveall) { const ids = JSON.parse(d.approveall); const r = await api('decideProof', { proofIds: ids, approve: true }); toast(`อนุมัติ ${r.updated} รายการ`); render(); return; }
-    if (d.resetpw) {
-      const r = await api('resetPassword', { memberId: d.resetpw });
-      openSheet(sheetHead('รหัสชั่วคราว') + `<p class="small" style="margin:0">${esc(r.message)}</p><div class="card" style="text-align:center"><b class="mono" style="font-size:22px">${esc(r.tempPassword)}</b></div><button class="btn primary" data-copy="${esc(r.tempPassword)}">คัดลอกรหัส</button><p class="hint" style="margin:0">รหัสนี้แสดงครั้งเดียว ปิดหน้าต่างนี้แล้วจะดูอีกไม่ได้</p>`); return;
-    }
-    if (d.mstat) { await api('setMemberStatus', { memberId: d.mstat, status: d.to }); toast(d.to === 'suspended' ? 'ระงับแล้ว' : 'เปิดใช้งานแล้ว'); render(); return; }
-    if (d.bstatus) { await api('saveBoard', { date: S.date, groupId: S.group, scope: S.scope === 'all' ? 'all' : 'group', status: d.bstatus }); toast((d.bstatus === 'closed' ? 'ปิดบอร์ดแล้ว' : 'เปิดบอร์ดแล้ว') + (S.scope === 'all' ? ' (ทุกกลุ่ม)' : '')); render(); return; }
-    if (d.extend) { const r = await api('extendBoard', { date: S.date, groupId: S.group, scope: S.scope === 'all' ? 'all' : 'group', minutes: +d.extend }); toast(r.message); render(); return; }
-    if (d.savecfg) {
-      try { await api('saveBoard', { date: S.date, groupId: S.group, scope: S.scope === 'all' ? 'all' : 'group', postUntil: $('cPost').value, watchUntil: $('cWatch').value, maxVideos: $('cMax').value, perPerson: $('cPer').value, asDefault: $('cDefault').checked }); toast('บันทึกแล้ว'); render(); }
-      catch (err) { $('cfgErr').hidden = false; $('cfgErr').textContent = err.message; } return;
-    }
-    if (d.savesys) { await api('setSettings', { values: { minWatch: $('sMin').value, supporterPerDay: $('sSupDay').value, siteUrl: $('sSite').value.trim() } }); toast('บันทึกค่าระบบแล้ว'); render(); return; }
-    if (d.autotoggle) { await api('setSettings', { values: { autoCreate: d.autotoggle } }); toast('บันทึกแล้ว'); render(); return; }
-    if (d.createboard) { await api('createBoard', { groupId: S.group }); toast('สร้างบอร์ดแล้ว'); render(); return; }
-    if (d.delboard) { openSheet(sheetHead('ลบบอร์ด ' + fmtDate(d.delboard)) + `<p class="small" style="margin:0">สมาชิกจะไม่เห็นบอร์ดนี้อีก ข้อมูลยังเก็บอยู่ในชีต</p><div class="field"><label for="delConfirm">พิมพ์ <b>${d.delboard}</b> เพื่อยืนยัน</label><input class="input" id="delConfirm" autocomplete="off"></div><div class="hint" id="delHint"></div><button class="btn" style="color:var(--bad);border-color:var(--bad)" data-delboardok="${d.delboard}">ลบบอร์ด</button>`); return; }
-    if (d.delboardok) { try { await api('deleteBoard', { date: d.delboardok, groupId: S.group, confirm: $('delConfirm').value.trim() }); closeSheet(); toast('ลบบอร์ดแล้ว'); S.date = null; S.dates = null; render(); } catch (err) { $('delHint').className = 'hint bad'; $('delHint').textContent = err.message; } return; }
-    if (d.rotate) { openSheet(sheetHead('เปลี่ยนโค้ดเชิญ?') + `<p class="small" style="margin:0">QR และลิงก์สมัครเดิมจะใช้ไม่ได้ทันที ต้องแจก QR ใหม่</p><div class="row"><button class="btn grow" style="color:var(--bad);border-color:var(--bad)" data-rotateok="${d.rotate}">เปลี่ยนโค้ด</button><button class="btn grow" data-close>ยกเลิก</button></div>`); return; }
-    if (d.rotateok) { await api('rotateInvite', { groupId: d.rotateok }); closeSheet(); toast('เปลี่ยนโค้ดแล้ว QR ใหม่พร้อมใช้'); S.groups = null; render(); return; }
-    if (d.saveqr) { const c = document.querySelector('#qrBox canvas'), img = document.querySelector('#qrBox img'); const src = c ? c.toDataURL('image/png') : img && img.src; if (!src) return; const a = document.createElement('a'); a.href = src; a.download = 'reellife-qr-' + (d.saveqr || 'สมัคร').replace(/\s+/g, '-') + '.png'; document.body.appendChild(a); a.click(); a.remove(); return; }
-  } catch (err) { toast(err.message); }
-});
-
-async function showDetail(videoId) {
-  const r = await api('videoDetail', { videoId, groupId: S.group });
-  openSheet(sheetHead(r.video.productName) + `<div class="small muted">${r.allGroups ? '<span class="pill acc">คลิปแอดมิน ทุกกลุ่ม</span> ยอดด้านล่างของ ' + esc(r.groupName) + '<br>' : ''}เจ้าของ ${esc(r.owner)} (${esc(r.video.memberId)}) • ลง ${esc(r.video.postedAt)}<br>ลิงก์ (แอดมินเท่านั้น): <a href="${esc(r.video.link)}" target="_blank" rel="noopener" style="word-break:break-all">${esc(r.video.link)}</a></div>
-  <div class="tiles"><div class="tile"><div class="k">คลิกรวม</div><div class="v num">${r.total}</div>${r.adj ? `<div class="s">รวมปรับยอด ${r.adj > 0 ? '+' : ''}${r.adj}</div>` : ''}</div><div class="tile"><div class="k">คนไม่ซ้ำ</div><div class="v num">${r.uniq}</div></div><div class="tile"><div class="k">คัดลอกลิงก์</div><div class="v num">${r.copy}</div></div><div class="tile"><div class="k">ยังไม่กด</div><div class="v num">${r.notClicked.length}</div></div></div>
-  <div><h3 style="font-size:15px;margin-bottom:6px">คนที่กดดู</h3><div class="namelist">${r.clickers.map(c => `<span>${esc(c.name)}${c.n > 1 ? ` <b>×${c.n}</b>` : ''}</span>`).join('') || '<span>ยังไม่มี</span>'}</div></div>
-  <div><div class="row" style="margin-bottom:6px"><h3 style="font-size:15px;flex:1">ยังไม่กด</h3><button class="btn sm" data-copy="${esc(r.notClicked.join('\n'))}">คัดลอกรายชื่อ</button></div><div class="namelist">${r.notClicked.map(n => `<span>${esc(n)}</span>`).join('')}</div></div>`);
+    if (st.mode === 'link') { const d = await api('linkLine', { idToken }); S.me = d.me; cleanUrl(); S.tab = 'acc'; render(); toast('ผูกบัญชี LINE แล้ว'); return; }
+    const d = await api('lineLogin', { idToken, code: st.code || '' });
+    setToken(d.token, d.me); cleanUrl();
+    if (d.created) return showRegistered(d);
+    S.tab = 'board'; render();
+  } catch (e) {
+    if (e.code === 'LINE_EXPIRED') { try { l.logout(); } catch (x) { /* ข้าม */ } sessionStorage.setItem('rl_line', JSON.stringify(st)); l.login({ redirectUri: location.href }); return; }
+    throw e;
+  }
 }
 
-document.addEventListener('change', (e) => {
-  if (e.target.id === 'dateSel') { S.date = e.target.value; S.page = 1; render(); }
-  if (e.target.id === 'sortSel') { S.sort = e.target.value; render(); }
-  if (e.target.id === 'groupSel') { S.group = e.target.value; S.page = 1; render(); }
-  if (e.target.id === 'memGroupSel') { S.memGroup = e.target.value; render(); }
-});
-let typingTimer;
-document.addEventListener('input', (e) => {
-  if (e.target.id !== 'vSearch') return;
-  S.search = e.target.value; clearTimeout(typingTimer);
-  typingTimer = setTimeout(async () => { const pos = e.target.selectionStart; S.page = 1; await render(); const el = $('vSearch'); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (_) {} } }, 400);
-});
+/* ====== เริ่มต้น ====== */
+async function boot() {
+  const q0 = new URLSearchParams(location.search);
+  let join = (q0.get('join') || '').toUpperCase();
+  const returning = (q0.has('code') && q0.has('state')) || q0.has('liff.state') || !!sessionStorage.getItem('rl_line');
+  if (!CFG.liffId || join || returning || inLineApp()) await loadConfig(); else loadConfig();
+  if (CFG.liffId && (returning || (inLineApp() && !S.token))) {
+    try {
+      const l = await initLiff();
+      join = (new URLSearchParams(location.search).get('join') || join).toUpperCase();
+      if (sessionStorage.getItem('rl_line') && l.isLoggedIn()) return await lineFinish();
+      if (!S.token && l.isLoggedIn() && l.isInClient()) { sessionStorage.setItem('rl_line', JSON.stringify({ mode: 'login', code: join })); return await lineFinish(); }
+    } catch (e) {
+      if (e.code === 'NEED_INVITE') S.lineMsg = e.message; else S.lineErr = e.message;
+    }
+  }
+  if (join) return renderJoin(join);
+  if (!S.token) { render(); if (S.lineErr) toast(S.lineErr, true); return; }
+  try { const d = await api('me', {}, { noAuthRedirect: true }); S.me = d.me; S.today = d.today; }
+  catch (e) { if (e.code === 'AUTH') logoutLocal(); else { app().innerHTML = errorBox(e.message); return; } }
+  render();
+}
+function errorBox(msg) {
+  return '<div class="top"><span class="logo">Reellife</span></div><div class="panel stack"><h2>เปิดระบบไม่ได้</h2><p class="muted">' + esc(msg) + '</p><button class="btn primary block" data-act="reload">ลองอีกครั้ง</button></div>';
+}
+function render() {
+  closeModal();
+  const tb = $('.tabbar'); if (tb) tb.remove();
+  if (!S.token || !S.me) return renderLogin();
+  if (S.me.mustChange) return renderMustChange();
+  if (S.me.status === 'pending') return renderPending();
+  if (S.me.role === 'admin') return renderAdmin();
+  renderMember();
+}
 
-/* ===== Start ===== */
-(async function start() {
-  if (INVITE && !S.token) {
-    S.view = 'register'; render();
-    try { const r = await api('inviteInfo', { invite: INVITE }); if (r.valid) { S.inviteGroup = r.groupName; render(); } if (!r.valid) { app.innerHTML = `<section class="auth"><div class="card"><h2>QR นี้ใช้ไม่ได้แล้ว</h2><p class="small">โค้ดเชิญหมดอายุหรือถูกเปลี่ยนแล้ว ขอ QR ใหม่จากแอดมิน</p><button class="linkbtn" data-view="login">ไปหน้าเข้าสู่ระบบ</button></div></section>`; } }
-    catch (e) { showAuthErr(e.message); }
+/* ====== เข้าสู่ระบบ ====== */
+function renderLogin() {
+  app().className = 'wrap';
+  app().innerHTML = `
+  <div class="top"><span class="logo">Reellife</span><span class="star" aria-hidden="true" style="position:static">✦</span></div>
+  <div class="sec"><h1>เข้าสู่ระบบ</h1><p class="muted">บอร์ดคลิปประจำวันของกลุ่มคุณ</p></div>
+  ${S.lineMsg ? `<div class="note warnbox sec small">${esc(S.lineMsg)}</div>` : ''}
+  ${CFG.liffId ? `<button class="btn line block sec" data-act="lineLogin">เข้าด้วย LINE</button><div class="or">หรือใช้รหัสผ่าน</div>` : ''}
+  <form class="panel ${CFG.liffId ? '' : 'sec'}" data-form="login" autocomplete="on">
+    <label class="f"><span>ชื่อผู้ใช้ หรือ รหัสประจำตัว (RM-xx-xxxxx)</span><input class="i" name="login" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+    <label class="f"><span>รหัสผ่าน</span><input class="i" type="password" name="password" autocomplete="current-password" required></label>
+    <button class="btn primary block" style="margin-top:18px">เข้าสู่ระบบ</button>
+    <button type="button" class="btn ghost block" style="margin-top:8px" data-act="forgot">ลืมรหัสผ่าน</button>
+  </form>
+  <p class="muted small sec">ยังไม่มีบัญชี? สแกน QR หรือกดลิงก์สมัครที่แอดมินกลุ่มส่งให้</p>`;
+}
+function renderMustChange() {
+  app().className = 'wrap';
+  app().innerHTML = `
+  <div class="top"><span class="logo">Reellife</span><span class="idpill">${esc(S.me.memberId)}</span></div>
+  <div class="sec"><h1>ตั้งรหัสผ่านใหม่</h1><p class="muted">คุณเข้าด้วยรหัสชั่วคราว ตั้งรหัสใหม่ก่อนใช้งาน</p></div>
+  <form class="panel sec" data-form="mustChange">
+    <label class="f"><span>รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)</span><input class="i" type="password" name="p1" minlength="8" autocomplete="new-password" required></label>
+    <label class="f"><span>พิมพ์รหัสผ่านใหม่อีกครั้ง</span><input class="i" type="password" name="p2" minlength="8" autocomplete="new-password" required></label>
+    <button class="btn primary block" style="margin-top:18px">บันทึกรหัสผ่าน</button>
+  </form>
+  <button class="btn ghost block sec" data-act="logout">ออกจากระบบ</button>`;
+}
+function renderPending() {
+  app().className = 'wrap';
+  app().innerHTML = `
+  <div class="top"><span class="logo">Reellife</span></div>
+  <div class="idcard"><div>รหัสประจำตัวของคุณ</div><div class="id">${esc(S.me.memberId)}</div><div class="small">${esc(S.me.groupName)}</div></div>
+  <div class="row sec"><button class="btn block grow" data-act="copyId">คัดลอกรหัส</button><button class="btn block grow" data-act="saveId">บันทึกเป็นรูป</button></div>
+  <div class="note sec"><b>รอแอดมินอนุมัติ</b><p class="small">เก็บรหัสนี้ไว้ ใช้เข้าสู่ระบบแทนชื่อผู้ใช้ได้ เมื่อได้รับอนุมัติแล้วจะลงคลิปและดูบอร์ดได้ทันที</p></div>
+  <button class="btn primary block sec" data-act="recheck">ตรวจสถานะอีกครั้ง</button>
+  <button class="btn ghost block" style="margin-top:8px" data-act="logout">ออกจากระบบ</button>`;
+}
+
+/* ====== สมัคร ====== */
+async function renderJoin(code) {
+  app().className = 'wrap';
+  app().innerHTML = '<div class="loading">กำลังตรวจโค้ดเชิญ…</div>';
+  let info;
+  try { info = await api('inviteInfo', { code }); }
+  catch (e) {
+    app().innerHTML = `<div class="top"><span class="logo">Reellife</span></div><div class="panel stack"><h2>ลิงก์สมัครใช้ไม่ได้</h2><p class="muted">${esc(e.message)} ขอ QR หรือลิงก์ใหม่จากแอดมินกลุ่ม</p><a class="btn block" href="${esc(location.pathname)}">ไปหน้าเข้าสู่ระบบ</a></div>`;
     return;
   }
-  if (S.token) {
-    try { S.me = await api('me', {}, { noRedirect: true }); store.set('me', JSON.stringify(S.me)); S.view = S.me.mustChange ? 'changepw' : 'app'; }
-    catch (e) { if (e.code === 'AUTH') logoutLocal(); else if (e.code !== 'MUST_CHANGE') { app.innerHTML = `<div class="err">${esc(e.message)}</div>`; return; } }
+  app().innerHTML = `
+  <div class="top"><span class="logo">Reellife</span></div>
+  <div class="sec"><h1>สมัครเข้า ${esc(info.groupName)}</h1><p class="muted">${CFG.liffId ? 'สมัครด้วยบัญชี LINE ไม่ต้องตั้งรหัสผ่าน' : 'ตั้งชื่อผู้ใช้และรหัสผ่านเอง'} ระบบจะออกรหัสประจำตัวให้ทันที</p></div>
+  ${CFG.liffId ? `<button class="btn line block sec" data-act="lineJoin" data-code="${esc(code)}">สมัครด้วย LINE</button><p class="small muted">LINE จะขออนุญาตใช้ชื่อและรูปโปรไฟล์ กด "อนุญาต" ครั้งเดียว ครั้งต่อไปกดลิงก์แล้วเข้าได้เลย</p><details class="alt"><summary>หรือตั้งชื่อผู้ใช้และรหัสผ่านเอง</summary>` : ''}
+  <form class="panel ${CFG.liffId ? '' : 'sec'}" data-form="register" data-code="${esc(code)}">
+    <label class="f"><span>ชื่อผู้ใช้</span><input class="i" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[A-Za-z0-9_]{4,20}" placeholder="เช่น Test1" required><div class="hint">ตัวอักษรภาษาอังกฤษ ตัวเลข หรือ _ ยาว 4–20 ตัว ตัวพิมพ์เล็กหรือใหญ่ก็ได้ (ตอนล็อกอินไม่ต้องตรงตัวพิมพ์)</div></label>
+    <label class="f"><span>รหัสผ่าน</span><input class="i" type="password" name="p1" minlength="8" autocomplete="new-password" placeholder="เช่น 23456789" required><div class="hint">อย่างน้อย 8 ตัว ใช้ตัวเลขล้วนได้ ไม่ควรซ้ำกับรหัส Facebook หรือ Shopee</div></label>
+    <label class="f"><span>พิมพ์รหัสผ่านอีกครั้ง</span><input class="i" type="password" name="p2" minlength="8" autocomplete="new-password" required></label>
+    <button class="btn primary block" style="margin-top:18px">สมัครสมาชิก</button>
+  </form>${CFG.liffId ? '</details>' : ''}`;
+}
+function showRegistered(d) {
+  history.replaceState(null, '', location.pathname);
+  app().innerHTML = `
+  <div class="top"><span class="logo">Reellife</span></div>
+  <div class="sec"><h1>สมัครเรียบร้อย</h1><p class="muted">นี่คือรหัสประจำตัวของคุณ เก็บไว้ให้ดี</p></div>
+  <div class="idcard sec"><div>รหัสประจำตัว</div><div class="id" id="newId">${esc(d.memberId)}</div><div class="small">${esc(d.groupName)} · ${d.me.lineLinked ? 'ชื่อ LINE' : 'ชื่อผู้ใช้'} ${esc(d.me.username)}</div></div>
+  <div class="row sec"><button class="btn block grow" data-act="copyId">คัดลอกรหัส</button><button class="btn block grow" data-act="saveId">บันทึกเป็นรูป</button></div>
+  <div class="note sec"><b>สถานะ: รออนุมัติ</b><p class="small">แอดมินจะตรวจและอนุมัติให้ จากนั้นคุณลงคลิปได้ทันที</p></div>
+  <button class="btn primary block sec" data-act="toPending">ไปต่อ</button>`;
+}
+function saveIdImage() {
+  const id = S.me.memberId; const c = document.createElement('canvas'); c.width = 900; c.height = 520;
+  const x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 900, 520); g.addColorStop(0, '#8b5cf6'); g.addColorStop(1, '#ec4899');
+  x.fillStyle = g; x.fillRect(0, 0, 900, 520); x.fillStyle = '#fff'; x.textAlign = 'center';
+  x.font = '500 40px Mitr, sans-serif'; x.fillText('Reellife · รหัสประจำตัว', 450, 130);
+  x.font = '600 96px Mitr, sans-serif'; x.fillText(id, 450, 280);
+  x.font = '400 36px "IBM Plex Sans Thai", sans-serif'; x.fillText((S.me.groupName || '') + ' · ' + (S.me.username || ''), 450, 360);
+  const url = c.toDataURL('image/png');
+  modal(`<h2>บันทึกรหัสเป็นรูป</h2><p class="muted small">กดค้างที่รูปแล้วเลือกบันทึก หรือกดปุ่มดาวน์โหลด</p><img src="${url}" alt="รหัสประจำตัว ${esc(id)}" style="width:100%;border-radius:14px;margin:10px 0"><div class="row"><a class="btn primary grow" href="${url}" download="${esc(id)}.png">ดาวน์โหลดรูป</a><button class="btn grow" data-act="closeModal">ปิด</button></div>`);
+}
+
+/* ====== หน้าสมาชิก ====== */
+function memberShell(inner) {
+  app().className = 'wrap';
+  app().innerHTML = `<div class="top"><span class="logo">Reellife</span><span class="idpill" title="รหัสประจำตัว">${esc(S.me.memberId)}</span></div><div id="main">${inner}</div>`;
+  let tb = $('.tabbar');
+  if (!tb) { tb = document.createElement('nav'); tb.className = 'tabbar'; tb.setAttribute('aria-label', 'เมนู'); document.body.appendChild(tb); }
+  const tabs = [['board', 'บอร์ด', IC.board], ['post', 'ลงลิงก์', IC.post], ['hist', 'ประวัติ', IC.hist], ['acc', 'บัญชี', IC.acc]];
+  tb.innerHTML = '<div class="in">' + tabs.map(t => `<button data-act="tab" data-tab="${t[0]}" class="${S.tab === t[0] ? 'on' : ''}" aria-current="${S.tab === t[0] ? 'page' : 'false'}">${t[2]}<span>${t[1]}</span></button>`).join('') + '</div>';
+}
+function renderMember() {
+  memberShell(boardFresh() && (S.tab === 'board' || S.tab === 'post') ? '' : '<div class="loading">กำลังโหลด…</div>');
+  ({ board: loadBoard, post: loadPost, hist: loadHistory, acc: loadAccount })[S.tab]();
+}
+/* แสดงข้อมูลบอร์ดที่จำไว้ทันที (ไม่เกิน 3 นาที) แล้วโหลดของใหม่เบื้องหลัง */
+function boardFresh() { return !!S.board && Date.now() - (S.boardAt || 0) < 180000; }
+function staleBoard() { S.boardAt = 0; }
+function userBusy() {
+  const a = document.activeElement; if ($('#layer .modal')) return true;
+  if (a && a.closest && a.closest('#main') && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return true;
+  return [...document.querySelectorAll('#main input.i, #main textarea.i')].some(x => x.value);
+}
+async function withBoard(draw) {
+  const seq = S.bseq = (S.bseq || 0) + 1; const tab = S.tab; const had = boardFresh();
+  if (had) draw();
+  const d = await api('board');
+  if (seq !== S.bseq || S.tab !== tab) return;
+  S.board = d; S.boardAt = Date.now(); S.me = d.me;
+  if (!had || !userBusy()) draw();
+}
+async function loadBoard() {
+  try { await withBoard(drawBoard); }
+  catch (e) { if (boardFresh() && $('#main') && $('#main').innerHTML) return; if ($('#main')) $('#main').innerHTML = `<div class="panel">${esc(e.message)}<div style="margin-top:12px"><button class="btn" data-act="tab" data-tab="board">ลองอีกครั้ง</button></div></div>`; }
+}
+function noticeBox() {
+  return S.me.notice ? `<div class="note warnbox sec"><p>${esc(S.me.notice)}</p><button class="btn sm" data-act="dismissNotice">รับทราบ</button></div>` : '';
+}
+/** บอร์ดที่กำลังดูอยู่ (ช่วงเย็นมีบอร์ดวันนี้และพรุ่งนี้) */
+function curBoard() {
+  const bs = S.board.boards || [];
+  return bs.find(x => x.date === S.bdate) || bs[0] || null;
+}
+function gateBox(p) {
+  if (p.gate && p.gate.code === 'LOCKED') return `<div class="note warnbox sec"><b>ลงลิงก์ไม่ได้ชั่วคราว</b><p class="small">${esc(p.gate.msg)}</p><p class="small muted">ถ้ามีเหตุจำเป็น ติดต่อแอดมินให้ปลดล็อก</p></div>`;
+  if (p.gate && p.gate.code === 'GATE') return `<div class="note warnbox sec"><b>ยังลงลิงก์ของวันที่ ${esc(p.dateThai)} ไม่ได้</b><p class="small">${esc(p.gate.msg)}</p><button class="btn sm" data-act="goTodo" data-d="${esc(p.gate.prev)}">ไปดูคลิปที่ยังไม่ดู</button></div>`;
+  return '';
+}
+function drawBoard() {
+  const b = S.board; const m = $('#main'); if (!m) return;
+  const cb = curBoard();
+  const p = b.post;
+  let head;
+  if (!cb) {
+    head = `<div class="hero"><span class="star" aria-hidden="true">✦</span><h2>${esc(S.me.groupName)}</h2><p class="muted small">${esc(b.todayThai)}</p>
+      <p style="margin-top:12px">ลงลิงก์ของคุณก่อน แล้วบอร์ดจะเปิดให้ดูคลิปของเพื่อนในบอร์ดเดียวกัน</p>
+      ${p.canPost ? `<p class="small muted">กำลังรับลิงก์ของวันที่ ${esc(p.dateThai)} · ${esc(p.target ? p.target.name : '')}</p><button class="btn primary block" style="margin-top:12px" data-act="tab" data-tab="post">ลงลิงก์ของฉัน</button>` : ''}</div>${gateBox(p)}`;
+  } else {
+    const pr = cb.progress; const done = pr.viewed >= pr.target;
+    const pct = pr.target ? Math.min(100, Math.round(pr.viewed / pr.target * 100)) : 100;
+    const switcher = b.boards.length > 1 ? `<div class="chips sec">${b.boards.map(x => `<button class="chip ${x.date === cb.date ? 'on' : ''}" data-act="bdate" data-d="${esc(x.date)}">${x.isToday ? 'บอร์ดวันนี้' : 'บอร์ดพรุ่งนี้'} ${esc(x.dateThai.slice(0, 5))}${x.progress.missing ? '<span class="n">เหลือ ' + x.progress.missing + '</span>' : ''}</button>`).join('')}</div>` : '';
+    const nextThai = (() => { const d = new Date(cb.date + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return thai(d.toISOString().slice(0, 10)); })();
+    head = switcher + `<div class="hero"><span class="star" aria-hidden="true">✦</span>
+      <h2>${esc(cb.name)}</h2><p class="muted small" style="margin:2px 0 0">${esc(cb.groupName)} · ${cb.members}/${cb.cap} คน</p>
+      <div class="meter" style="margin-top:14px"><div class="big" aria-label="ดูแล้ว ${pr.viewed} จาก ${pr.target}">${pr.viewed}<small>/${pr.target}</small></div>
+      <div class="small muted" id="missText" style="padding-bottom:6px">${done ? '<span class="ok">ดูคลิปเพื่อนครบแล้ว</span>' : 'ยังไม่ได้ดู ' + pr.missing + ' คลิป'}</div></div>
+      <div class="bar ${done ? 'done' : ''}"><i style="width:${pct}%"></i></div>
+      <p class="small muted" style="margin-top:10px">${cb.canView ? (cb.isToday ? 'ดูได้ถึง ' + esc(cb.viewUntil) + ' น. วันนี้' : 'บอร์ดของพรุ่งนี้ ดูได้ตั้งแต่ตอนนี้ถึง 23:59 น. พรุ่งนี้') : '<span class="bad">หมดเวลาดูบอร์ดนี้แล้ว</span>'}</p></div>
+      ${!done && cb.canView ? `<div class="note warnbox sec small">ดูคลิปเพื่อนให้ครบ ${pr.target} คลิป${cb.isToday ? 'ภายใน ' + esc(cb.viewUntil) + ' น.' : 'ภายใน 23:59 น. ของวันที่ ' + esc(cb.dateThai)} จึงจะลงลิงก์ของวันที่ ${esc(nextThai)} ได้ ถ้าไม่ครบจะถูกล็อกการลงลิงก์ <button class="btn sm" style="margin-left:6px" data-act="filterTodo">ดูคลิปที่ยังไม่ดู</button></div>` : ''}
+      ${gateBox(p)}`;
   }
-  render();
-})();
+  let list = '';
+  if (cb) {
+    if (S.filter === 'admin') S.filter = 'all';
+    const counts = { all: cb.clips.length, todo: cb.clips.filter(c => !c.clicks).length, done: cb.clips.filter(c => c.clicks).length };
+    const chips = [['all', 'ทั้งหมด'], ['todo', 'ยังไม่ดู'], ['done', 'ดูแล้ว']].map(c => `<button class="chip ${S.filter === c[0] ? 'on' : ''}" data-act="filter" data-f="${c[0]}">${c[1]}<span class="n">${counts[c[0]]}</span></button>`).join('');
+    list = `<div class="sec"><h3>คลิปในบอร์ด</h3><div class="chips" style="margin-top:8px">${chips}</div>
+      <input class="i" type="search" placeholder="ค้นหาชื่อสินค้า หรือรหัสสมาชิก" value="${esc(S.q)}" data-input="q" aria-label="ค้นหาคลิป" style="margin-top:6px">
+      <ul class="clips" id="cliplist"></ul><div id="more"></div></div>`;
+  }
+  const overview = b.groupBoards.length ? `<div class="sec"><h3>ภาพรวมบอร์ดของกลุ่ม</h3><p class="small muted">ข้อมูลสรุปจำนวนคนในแต่ละบอร์ด ดูและกดคลิปได้เฉพาะบอร์ดของคุณ</p><div class="tw" style="margin-top:8px"><table><thead><tr><th>บอร์ด</th><th class="num">คน</th><th class="num">ที่ว่าง</th></tr></thead><tbody>${b.groupBoards.map(x => `<tr${cb && cb.name === x.name ? ' class="sel"' : ''}><td>${esc(x.name)}${cb && cb.name === x.name ? ' <span class="tag adm">บอร์ดของฉัน</span>' : ''}</td><td class="num">${x.members}/${x.cap}</td><td class="num">${Math.max(0, x.cap - x.members)}</td></tr>`).join('')}</tbody></table></div></div>` : '';
+  m.innerHTML = noticeBox() + head + '<div id="myStats"></div>' + list + overview;
+  if (cb) drawClips();
+  loadMyStats();
+}
+/** คลิปของฉันมีคนดูแล้วกี่คน (โหลดแยก ไม่ทำให้บอร์ดช้า) */
+async function loadMyStats(target) {
+  try {
+    const d = await api('myClipStats');
+    S.myStats = {}; d.items.forEach(x => { S.myStats[x.videoId] = x; });
+    const el = target || $('#myStats'); if (!el || !d.items.length) return;
+    if (el.id === 'myStats') el.innerHTML = `<div class="panel sec"><div class="row" style="justify-content:space-between"><h3>คลิปของฉัน</h3><span class="tiny muted">อัปเดต ${esc(d.updatedAt)} น.</span></div><div class="list">${d.items.map(x => `<div><div class="break small">${esc(x.productName)}</div><div class="row" style="margin-top:4px"><span class="tag ${x.viewers >= x.audience && x.audience ? 's-ok' : ''}">มีคนดูแล้ว ${x.viewers}/${x.audience} คน</span><span class="tiny muted">บอร์ดวันที่ ${esc(x.dateThai)}</span></div></div>`).join('')}</div></div>`;
+    else document.querySelectorAll('[data-viewers]').forEach(e => { const x = S.myStats[e.dataset.viewers]; if (x) e.textContent = 'มีคนดูแล้ว ' + x.viewers + '/' + x.audience + ' คน'; });
+  } catch (e) { /* ไม่แสดงก็ได้ */ }
+}
+function filteredClips() {
+  const q = S.q.trim().toLowerCase(); const cb = curBoard();
+  const list = cb.clips.filter(c => (S.filter === 'all' || (S.filter === 'todo' && !c.clicks) || (S.filter === 'done' && c.clicks))
+    && (!q || c.productName.toLowerCase().includes(q) || c.memberId.toLowerCase().includes(q)));
+  // คลิปที่ยังไม่ดูอยู่บน คลิปที่ดูแล้วเรียงตามเวลาที่ดู (ดูล่าสุดอยู่ล่างสุด)
+  return list.filter(c => !c.clicks).concat(list.filter(c => c.clicks).sort((a, b) => String(a.lastAt).localeCompare(String(b.lastAt))));
+}
+function clipItem(c) {
+  const proof = c.proof ? `<span class="tag ${c.proof === 'rejected' ? 's-bad' : (c.proof === 'pending' ? 's-warn' : 's-ok')}">หลักฐาน: ${{ auto: 'ผ่าน', approved: 'ผ่าน', pending: 'รอตรวจ', rejected: 'ไม่ผ่าน ส่งใหม่ได้' }[c.proof]}</span>` : '';
+  const canProof = c.clicks && (!c.proof || c.proof === 'rejected');
+  const closed = !curBoard().canView;
+  return `<li class="clip ${c.clicks ? 'seen' : ''}" data-v="${esc(c.videoId)}">
+    <div class="row">${c.isAdmin ? '<span class="tag adm">✦ Supporter</span>' : `<span class="small muted">${esc(c.memberId)}</span>`} ${platTag(c.platform)} ${c.clicks ? `<span class="seenmark">ดูแล้ว ${c.clicks} ครั้ง</span>` : '<span class="tag s-warn">ยังไม่ดู</span>'} ${proof}</div>
+    <div class="name">${esc(c.productName)}</div>
+    <div class="acts"><button class="btn ${c.clicks ? '' : 'primary'}" data-act="open" data-v="${esc(c.videoId)}" data-d="${esc(c.date)}" ${closed ? 'disabled' : ''}>ดูคลิป</button><button class="btn" data-act="copyLink" data-v="${esc(c.videoId)}" data-d="${esc(c.date)}" ${closed ? 'disabled' : ''}>คัดลอกลิงก์</button></div>
+    ${canProof ? `<form class="proof" data-form="proof" data-v="${esc(c.videoId)}"><div class="row"><input class="i grow" name="text" placeholder="วางชื่อสินค้าจากตะกร้าเป็นหลักฐาน" aria-label="หลักฐานชื่อสินค้า" style="flex:1 1 180px"><button class="btn sm">ส่งหลักฐาน</button></div></form>` : ''}
+  </li>`;
+}
+function drawClips() {
+  const el = $('#cliplist'); if (!el) return;
+  const all = filteredClips(); const show = all.slice(0, S.page * 40);
+  el.innerHTML = show.length ? show.map(clipItem).join('') : `<li class="empty">${curBoard().clips.length ? (S.filter === 'todo' ? 'ดูครบทุกคลิปแล้ว' : 'ไม่มีคลิปตามตัวกรองนี้') : 'ยังไม่มีคลิปของคนอื่นในบอร์ดนี้ กลับมาดูอีกครั้งภายหลัง'}</li>`;
+  $('#more').innerHTML = all.length > show.length ? `<button class="btn block" data-act="more">แสดงเพิ่ม (${all.length - show.length})</button>` : '';
+}
+function updateClipLocal(videoId, patch, date) {
+  const cb = (S.board.boards || []).find(x => x.date === date) || curBoard(); if (!cb) return;
+  const c = cb.clips.find(x => x.videoId === videoId); if (!c) return;
+  Object.assign(c, patch);
+  if (patch.clicks) c.lastAt = 'z' + Date.now(); // ดูล่าสุด → ไปท้ายรายการ
+  const peers = cb.clips.filter(x => !x.isAdmin);
+  cb.progress.viewed = peers.filter(x => x.clicks).length; cb.progress.missing = cb.progress.target - cb.progress.viewed;
+  if (cb !== curBoard()) return;
+  if (patch.clicks) drawClips(); else { const el = document.querySelector('li.clip[data-v="' + CSS.escape(videoId) + '"]'); if (el) el.outerHTML = clipItem(c); }
+  const big = $('.hero .big'); if (big) big.innerHTML = cb.progress.viewed + '<small>/' + cb.progress.target + '</small>';
+  const bar = $('.hero .bar>i'); if (bar) bar.style.width = Math.min(100, Math.round(cb.progress.viewed / Math.max(1, cb.progress.target) * 100)) + '%';
+  const mt = $('#missText'); if (mt) mt.innerHTML = cb.progress.missing ? 'ยังไม่ได้ดู ' + cb.progress.missing + ' คลิป' : '<span class="ok">ดูคลิปเพื่อนครบแล้ว</span>';
+  document.querySelectorAll('[data-act="filter"]').forEach(ch => { const n = ch.querySelector('.n'); if (!n) return; const f = ch.dataset.f; n.textContent = f === 'todo' ? cb.clips.filter(x => !x.clicks).length : f === 'done' ? cb.clips.filter(x => x.clicks).length : n.textContent; });
+  if (cb.progress.missing === 0 && peers.length) { toast('ดูคลิปเพื่อนครบแล้ว 🎉'); staleBoard(); loadBoard(); }
+}
+
+function openClip(btn) {
+  const id = btn.dataset.v; const d = btn.dataset.d;
+  if (btn.classList.contains('busy')) return;
+  // เปิดแท็บว่างทันทีตอนกด กันเบราว์เซอร์บล็อกป๊อปอัป
+  let w = null;
+  try { w = window.open('', '_blank'); if (w) { try { w.opener = null; } catch (e2) { /* ข้าม */ } w.document.title = 'กำลังเปิดคลิป…'; w.document.body.style.cssText = 'background:#140b26;color:#f3eefe;font-family:sans-serif;display:grid;place-items:center;height:100vh;margin:0'; w.document.body.textContent = 'กำลังเปิดคลิป…'; } } catch (e) { /* ข้าม */ }
+  btn.classList.add('busy');
+  api('openClip', { videoId: id, date: d, channel: 'open' }).then(r => {
+    if (w && !w.closed) { w.location.href = r.url; }
+    else modal(`<h2>เปิดคลิป</h2><p class="muted small">เบราว์เซอร์บล็อกหน้าต่างใหม่ กดปุ่มด้านล่างเพื่อเปิดคลิป</p><a class="btn primary block" href="${esc(r.url)}" target="_blank" rel="noopener">เปิดคลิป</a><button class="btn ghost block" style="margin-top:8px" data-act="closeModal">ปิด</button>`);
+    if (r.counted) updateClipLocal(id, { clicks: r.clicks }, d);
+  }).catch(e => { if (w && !w.closed) w.close(); toast(e.message, true); })
+    .finally(() => { if (btn.isConnected) btn.classList.remove('busy'); });
+}
+async function copyLink(btn) {
+  const id = btn.dataset.v; const d = btn.dataset.d;
+  await withBusy(btn, async () => {
+    const r = await api('openClip', { videoId: id, date: d, channel: 'copy' });
+    const okc = await copyText(r.url);
+    if (okc) toast('คัดลอกลิงก์แล้ว ไปวางในแอป Facebook หรือ Instagram');
+    else modal(`<h2>คัดลอกลิงก์</h2><p class="muted small">กดค้างที่ลิงก์แล้วเลือกคัดลอก</p><input class="i" readonly value="${esc(r.url)}" id="copyField"><div class="row" style="margin-top:10px"><button class="btn primary grow" data-act="copyField">คัดลอก</button><button class="btn grow" data-act="closeModal">ปิด</button></div>`);
+    if (r.counted) updateClipLocal(id, { clicks: r.clicks }, d);
+  });
+}
+
+/* ---- ลงลิงก์ ---- */
+async function loadPost() {
+  try { await withBoard(drawPost); }
+  catch (e) { if (boardFresh() && $('#main') && $('#main').innerHTML) return; $('#main').innerHTML = `<div class="panel">${esc(e.message)}</div>`; }
+}
+function drawPost() {
+  const b = S.board; const p = b.post; const m = $('#main'); if (!m) return;
+  let form = '';
+  if (p.canPost) {
+    form = `<form class="panel sec" data-form="post">
+      <h2>ลงลิงก์ของวันที่ ${esc(p.dateThai)}</h2>
+      <p class="muted small">${p.count ? 'ลิงก์ที่ 2 จะอยู่บอร์ดเดียวกับลิงก์แรก' : 'ลิงก์จะเข้า ' + esc(p.target ? p.target.name : '')} · ลงได้ถึง ${esc(b.cutoff)} น. ของวันที่ ${esc(p.dateThai)}</p>
+      <label class="f"><span>ลิงก์คลิป Reel (Facebook หรือ Instagram)</span><input class="i" name="url" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="https://www.facebook.com/reel/…" required></label>
+      <label class="f"><span>ชื่อสินค้า (คัดลอกจากตะกร้า Shopee มาวาง)</span><textarea class="i" name="productName" required></textarea><div class="hint" id="nameHint">วางชื่อเต็มจากตะกร้า เพื่อให้เพื่อนส่งหลักฐานได้ตรง</div></label>
+      <button class="btn primary block" style="margin-top:18px">ส่งลิงก์</button>
+    </form>`;
+  } else if (p.left === 0) {
+    form = `<div class="note sec">ลงลิงก์ของวันที่ ${esc(p.dateThai)} ครบ ${p.maxPosts} ลิงก์แล้ว ลิงก์ของวันถัดไปเปิดรับตั้งแต่ ${esc(b.cutoff)} น.</div>`;
+  } else if (!p.open) {
+    form = `<div class="note warnbox sec">แอดมินปิดรับลิงก์ชั่วคราว</div>`;
+  } else form = gateBox(p);
+  const byDate = {}; b.myPosts.forEach(x => { (byDate[x.dateThai] = byDate[x.dateThai] || []).push(x); });
+  const mine = b.myPosts.length ? `<div class="sec"><h3>ลิงก์ของฉัน</h3>${Object.keys(byDate).map(dt => `<p class="small muted" style="margin-top:10px">วันที่ ${esc(dt)} · ${esc(byDate[dt][0].boardName)}</p><div class="list">${byDate[dt].map(x => `
+    <div><div class="row">${platTag(x.platform)}${x.status !== 'active' ? ' <span class="tag s-bad">ถูกพักโดยแอดมิน</span>' : ''}</div>
+    <div class="break" style="margin:6px 0">${esc(x.productName)}</div><div class="small muted break">${esc(x.url)}</div><div class="small acc" data-viewers="${esc(x.videoId)}"></div>
+    ${x.canEdit ? `<button class="btn sm" style="margin-top:8px" data-act="editMine" data-v="${esc(x.videoId)}">แก้ไข</button>` : ''}</div>`).join('')}</div>`).join('')}</div>` : '';
+  setTimeout(() => loadMyStats(m), 0);
+  m.innerHTML = noticeBox() + `<div class="row" style="justify-content:space-between"><h1>ลงลิงก์</h1><span class="tag">${p.count}/${p.maxPosts} ลิงก์ · ${esc(p.dateThai)}</span></div>` + form + mine;
+}
+function editMine(id) {
+  const p = S.board.myPosts.find(x => x.videoId === id); if (!p) return;
+  modal(`<form data-form="editMine" data-v="${esc(id)}" data-d="${esc(p.date)}"><h2>แก้ไขลิงก์</h2>
+    <label class="f"><span>ชื่อสินค้า</span><textarea class="i" name="productName" required>${esc(p.productName)}</textarea></label>
+    <label class="f"><span>ลิงก์คลิป</span><input class="i" name="url" value="${esc(p.url)}" ${p.canEditUrl ? '' : 'disabled'}>${p.canEditUrl ? '' : '<div class="hint">มีคนกดดูแล้ว แก้ลิงก์ไม่ได้ ติดต่อแอดมินถ้าจำเป็น</div>'}</label>
+    <div class="row" style="margin-top:16px"><button class="btn primary grow">บันทึก</button><button type="button" class="btn grow" data-act="closeModal">ยกเลิก</button></div></form>`);
+}
+
+/* ---- ประวัติ ---- */
+async function loadHistory() {
+  try {
+    const d = await api('myHistory');
+    $('#main').innerHTML = `<h1>ประวัติของฉัน</h1><p class="muted small">ย้อนหลัง 14 วัน</p>` + (d.lockUntil ? `<div class="note warnbox sec small">ถูกล็อกการลงลิงก์ถึงวันที่ ${esc(thai(d.lockUntil))} เพราะดูคลิปเพื่อนไม่ครบ</div>` : '') + (d.days.length ? `<div class="tw sec"><table><thead><tr><th>วันที่</th><th>สถานะ</th><th class="num">ดู/ต้องดู</th><th class="num">ลิงก์</th></tr></thead><tbody>${d.days.map(x => `<tr><td>${esc(x.dateThai)}${x.live ? ' <span class="tag adm">วันนี้</span>' : ''}</td><td>${statusTag(x.status)}</td><td class="num">${x.viewed}/${x.target}</td><td class="num">${x.posts}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">ยังไม่มีประวัติ</div>');
+  } catch (e) { $('#main').innerHTML = `<div class="panel">${esc(e.message)}</div>`; }
+}
+
+/* ---- บัญชี ---- */
+async function loadAccount() {
+  let groups = [];
+  try { const b = S.board || await api('board'); groups = b.groups || []; } catch (e) { /* ข้าม */ }
+  const me = S.me;
+  $('#main').innerHTML = `<h1>บัญชี</h1>
+  <div class="idcard sec"><div>รหัสประจำตัว</div><div class="id">${esc(me.memberId)}</div><div class="small">${esc(me.groupName)} · ${esc(me.username)}</div></div>
+  <div class="row sec"><button class="btn grow" data-act="copyId">คัดลอกรหัส</button><button class="btn grow" data-act="saveId">บันทึกเป็นรูป</button></div>
+  ${me.idHistory ? `<p class="small muted">รหัสเดิม: ${esc(me.idHistory)}</p>` : ''}
+  <form class="panel sec" data-form="requestMove"><h3>ขอย้ายกลุ่ม</h3>
+    ${me.pendingGroupId ? `<p class="note small">แอดมินย้ายคุณไป ${esc(me.pendingGroupName)} มีผลวันที่ ${esc(thai(me.pendingFrom))} คุณจะได้รหัสประจำตัวใหม่</p>` : ''}
+    <p class="muted small">แอดมินเป็นคนย้ายให้ มีผลตั้งแต่วันถัดไป และคุณจะได้รหัสประจำตัวใหม่ของกลุ่มนั้น</p>
+    <select class="i" name="groupId"><option value="">ไม่ขอย้าย</option>${groups.map(g => `<option value="${esc(g.groupId)}" ${me.requestedGroupId === g.groupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>
+    <button class="btn block" style="margin-top:10px">ส่งคำขอ</button></form>
+  <div class="panel sec"><h3>บัญชี LINE</h3>${me.lineLinked ? '<p class="small"><span class="tag s-ok">ผูกแล้ว</span> กดลิงก์ในแอป LINE แล้วเข้าได้เลย</p>' : (CFG.liffId ? '<p class="small muted">ผูกไว้เพื่อเข้าด้วย LINE ได้โดยไม่ต้องพิมพ์รหัสผ่าน</p><button class="btn line block" data-act="lineLink">ผูกบัญชี LINE</button>' : '<p class="small muted">ยังไม่เปิดใช้การเข้าด้วย LINE</p>')}</div>
+  ${me.hasPassword === false ? setPwForm(me) : pwForm()}
+  <button class="btn danger block sec" data-act="logout">ออกจากระบบ</button>`;
+}
+function setPwForm(me) {
+  return `<form class="panel sec" data-form="setPw"><h3>ตั้งรหัสผ่านสำรอง</h3>
+    <p class="small muted">ใช้เมื่อเข้าด้วย LINE ไม่ได้ เช่น เปิดจากคอมพิวเตอร์ เข้าด้วยรหัส <b>${esc(me.memberId)}</b> และรหัสผ่านนี้</p>
+    <label class="f"><span>รหัสผ่าน (อย่างน้อย 8 ตัว)</span><input class="i" type="password" name="p1" minlength="8" autocomplete="new-password" required></label>
+    <label class="f"><span>พิมพ์รหัสผ่านอีกครั้ง</span><input class="i" type="password" name="p2" minlength="8" autocomplete="new-password" required></label>
+    <button class="btn block" style="margin-top:14px">ตั้งรหัสผ่านสำรอง</button></form>`;
+}
+function pwForm() {
+  return `<form class="panel sec" data-form="changePw"><h3>เปลี่ยนรหัสผ่าน</h3>
+    <label class="f"><span>รหัสผ่านเดิม</span><input class="i" type="password" name="old" autocomplete="current-password" required></label>
+    <label class="f"><span>รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)</span><input class="i" type="password" name="p1" minlength="8" autocomplete="new-password" required></label>
+    <label class="f"><span>พิมพ์รหัสผ่านใหม่อีกครั้ง</span><input class="i" type="password" name="p2" minlength="8" autocomplete="new-password" required></label>
+    <button class="btn block" style="margin-top:14px">เปลี่ยนรหัสผ่าน</button></form>`;
+}
+
+/* ====== หน้าแอดมิน ====== */
+const ATABS = [['overview', 'ภาพรวม'], ['boards', 'บอร์ด'], ['apost', 'ลงคลิป'], ['bset', 'ตั้งค่าบอร์ด'], ['video', 'รายคลิป'], ['today', 'สมาชิกวันนี้'], ['signups', 'ผู้สมัครใหม่'], ['proofs', 'ตรวจหลักฐาน'], ['members', 'สมาชิกทั้งหมด'], ['adjust', 'ปรับยอด'], ['groups', 'จัดการกลุ่ม'], ['aacc', 'บัญชี']];
+let GROUPS = [];
+async function renderAdmin() {
+  app().className = 'wrap admin';
+  if (!S.today) { try { const d = await api('me'); S.today = d.today; S.me = d.me; } catch (e) { /* ใช้นาฬิกาเครื่อง */ } }
+  if (!S.date) S.date = S.today || new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+  if (!GROUPS.length) { try { GROUPS = (await api('adminGroups')).items; } catch (e) { toast(e.message, true); } }
+  app().innerHTML = `<div class="atop"><div class="top" style="margin:0"><span class="logo">Reellife แอดมิน</span><span class="idpill">Supporter</span></div>
+    <div class="filters"><select class="i" data-input="group" aria-label="เลือกกลุ่ม"><option value="">ทุกกลุ่ม</option>${GROUPS.filter(g => g.status === 'active').map(g => `<option value="${esc(g.groupId)}" ${S.group === g.groupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>
+    <input class="i" type="date" data-input="date" value="${esc(S.date)}" aria-label="เลือกวันที่"></div>
+    <div class="chips" style="padding-bottom:2px">${[[S.today, 'บอร์ดวันนี้'], [addDay(S.today, 1), 'บอร์ดพรุ่งนี้']].map(x => `<button class="chip ${S.date === x[0] ? 'on' : ''}" data-act="pickDate" data-d="${esc(x[0])}">${x[1]} ${esc(thai(x[0]).slice(0, 5))}</button>`).join('')}</div>
+    <div class="chips" role="tablist">${ATABS.map(t => `<button class="chip ${S.atab === t[0] ? 'on' : ''}" role="tab" aria-selected="${S.atab === t[0]}" data-act="atab" data-tab="${t[0]}">${t[1]}<span class="n" data-badge="${t[0]}"></span></button>`).join('')}</div></div>
+    <div id="main"><div class="loading">กำลังโหลด…</div></div>`;
+  loadAdminTab();
+}
+function loadAdminTab() {
+  const f = { overview: aOverview, boards: aBoards, apost: aPost, bset: aBoardSet, video: aVideo, today: aToday, signups: aSignups, proofs: aProofs, members: aMembers, adjust: aAdjust, groups: aGroups, aacc: aAccount }[S.atab];
+  $('#main').innerHTML = '<div class="loading">กำลังโหลด…</div>';
+  f().catch(e => { if ($('#main')) $('#main').innerHTML = `<div class="panel">${esc(e.message)} <button class="btn sm" data-act="atab" data-tab="${S.atab}">ลองอีกครั้ง</button></div>`; });
+}
+const M = () => $('#main');
+const gname = gid => (GROUPS.find(g => g.groupId === gid) || {}).name || gid;
+
+async function aOverview() {
+  const d = await api('adminOverview', { date: S.date, groupId: S.group });
+  setBadge('signups', d.pendingSignups); setBadge('proofs', d.pendingProofs);
+  const s = d.selected || {};
+  const max = Math.max(1, ...d.hourly);
+  M().innerHTML = `<div class="row" style="justify-content:space-between"><h1>ภาพรวม ${esc(d.dateThai)}</h1><span class="muted small">อัปเดต ${esc(d.time)} น.</span></div>
+  <p class="small muted">ตอนนี้กำลังรับลิงก์ของวันที่ ${esc(d.postDateThai)}</p>${d.archived ? '<p class="note small sec">วันที่นี้เก่ากว่า 3 วัน ข้อมูลคลิกย้ายไปไฟล์ archive แล้ว จึงแสดงเฉพาะผลสรุปของสมาชิก</p>' : ''}
+  <div class="sec"><h3>${esc(s.name || 'ทุกกลุ่ม')}</h3><div class="stats" style="margin-top:8px">
+    <div class="stat"><b>${s.members || 0}</b><span>สมาชิก</span></div><div class="stat"><b>${s.posted || 0}</b><span>ลงคลิปแล้ว</span></div>
+    <div class="stat"><b class="ok">${s.pass || 0}</b><span>ผ่านเกณฑ์</span></div><div class="stat"><b class="warn">${(s.under || 0) + (s.nohelp || 0)}</b><span>ลงคลิปแต่ดูไม่ครบ</span></div><div class="stat"><b class="bad">${s.locked || 0}</b><span>ถูกล็อก</span></div>
+    <div class="stat"><b class="bad">${(s.nopost || 0) + (s.absent || 0)}</b><span>ยังไม่ลงคลิป</span></div><div class="stat"><b>${s.clicks || 0}</b><span>คลิกวันนี้</span></div></div></div>
+  <div class="sec"><h3>ทุกกลุ่ม</h3><div class="tw" style="margin-top:8px"><table><thead><tr><th>กลุ่ม</th><th class="num">สมาชิก</th><th class="num">บอร์ด</th><th class="num">คลิป</th><th class="num">ผ่าน</th><th class="num">ดูไม่ครบ</th><th class="num">ไม่ช่วย</th><th class="num">ยังไม่ลง</th><th class="num">ไม่เข้า</th><th class="num">ล็อก</th><th class="num">คลิก</th></tr></thead>
+  <tbody>${d.table.map(t => `<tr class="click ${S.group === t.groupId ? 'sel' : ''}" data-act="pickGroup" data-g="${esc(t.groupId)}"><td>${esc(t.name)}</td><td class="num">${t.members}</td><td class="num">${t.boards}</td><td class="num">${t.clips}</td><td class="num ok">${t.pass}</td><td class="num warn">${t.under}</td><td class="num warn">${t.nohelp}</td><td class="num bad">${t.nopost}</td><td class="num bad">${t.absent}</td><td class="num bad">${t.locked}</td><td class="num">${t.clicks}</td></tr>`).join('')}</tbody></table></div></div>
+  <div class="sec panel"><h3>คลิกรายชั่วโมง ${S.group ? '(' + esc(gname(S.group)) + ')' : ''}</h3><div class="hours" aria-hidden="true">${d.hourly.map(n => `<i style="height:${Math.round(n / max * 100)}%" title="${n}"></i>`).join('')}</div><div class="hours-x">${d.hourly.map((_, h) => `<span>${h % 3 === 0 ? h : ''}</span>`).join('')}</div>
+  <p class="tiny muted">ชั่วโมงที่คลิกมากที่สุด: ${d.hourly.indexOf(max)}:00 น. (${max === 1 && !d.hourly.some(x => x) ? 0 : max} คลิก)${d.earlyClicks ? ' · คลิกตั้งแต่เย็นวันก่อน ' + d.earlyClicks : ''}</p></div>
+  <div class="sec"><h3>คลิปที่คนดูน้อยสุด</h3>${d.least.length ? `<div class="tw" style="margin-top:8px"><table><thead><tr><th>สมาชิก</th><th>สินค้า</th><th>บอร์ด</th><th class="num">ดูไม่ซ้ำ/ควรดู</th></tr></thead><tbody>${d.least.map(v => `<tr class="click" data-act="toVideo" data-v="${esc(v.videoId)}"><td>${esc(v.memberId)}</td><td class="wrap">${esc(v.productName)}</td><td>${esc(v.board)}</td><td class="num">${v.unique}/${v.audience}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">ยังไม่มีคลิป</div>'}</div>`;
+}
+function setBadge(tab, n) { const el = document.querySelector('[data-badge="' + tab + '"]'); if (el) el.textContent = n ? String(n) : ''; }
+
+async function aBoards() {
+  const d = await api('adminBoards', { date: S.date, groupId: S.group });
+  M().innerHTML = `<h1>บอร์ด ${esc(d.dateThai)}</h1>
+  ${d.adminClips.length ? `<div class="sec"><h3>คลิป Supporter (ขึ้นทุกบอร์ด)</h3>${clipTable(d.adminClips)}</div>` : ''}
+  ${d.boards.length ? d.boards.map(b => `<div class="sec"><div class="row" style="justify-content:space-between"><h3>${esc(b.groupName)} · ${esc(b.name)}</h3><span class="small muted">${b.members}/${b.cap} คน · ${b.clips.filter(c => !c.isAdmin && c.status !== 'deleted').length} ลิงก์ · ดูได้ถึง ${esc(b.viewUntil)} น.${b.closed ? ' · <span class="bad">ปิดรับลิงก์</span>' : ''}</span></div>${clipTable(b.clips)}</div>`).join('') : '<div class="empty">ไม่มีบอร์ดของวันที่นี้</div>'}`;
+}
+function clipTable(cl) {
+  if (!cl.length) return '<div class="empty small">ยังไม่มีคลิป</div>';
+  return `<div class="tw" style="margin-top:8px"><table><thead><tr><th>สมาชิก</th><th>สินค้า</th><th class="num">คลิก</th><th class="num">ไม่ซ้ำ</th><th class="num">ซ้ำ</th><th class="num">ยังไม่กด</th><th>ลิงก์</th></tr></thead><tbody>${cl.map(v => `<tr class="click" data-act="toVideo" data-v="${esc(v.videoId)}"><td>${esc(v.memberId)} ${platTag(v.platform)}${v.status !== 'active' ? ' <span class="tag s-bad">' + (v.status === 'paused' ? 'พัก' : 'ลบ') + '</span>' : ''}</td><td class="wrap">${esc(v.productName)}</td><td class="num">${v.adjusted}${v.adjusted !== v.total ? '*' : ''}</td><td class="num">${v.unique}</td><td class="num">${v.repeat}</td><td class="num">${v.notYet}</td><td><a href="${esc(v.url)}" target="_blank" rel="noopener" data-stop="1">เปิด</a></td></tr>`).join('')}</tbody></table></div>`;
+}
+
+async function aPost() {
+  const [d1, d2] = await Promise.all([api('adminBoards', { date: S.today, groupId: '' }), api('adminBoards', { date: addDay(S.today, 1), groupId: '' })]);
+  const pd = d1.postDate;
+  const list = (d, label) => `<div class="sec"><h3>คลิป Supporter ${label} (${esc(d.dateThai)})</h3><div class="list">${d.adminClips.map(v => `<div><div class="row">${platTag(v.platform)} <span class="tag adm">${esc(v.scope)}</span> <span class="small muted">คลิก ${v.adjusted} · ไม่ซ้ำ ${v.unique}</span>${v.status !== 'active' ? ' <span class="tag s-bad">พัก</span>' : ''}</div><div class="break" style="margin:6px 0">${esc(v.productName)}</div>
+    <div class="row"><button class="btn sm" data-act="toVideoDate" data-v="${esc(v.videoId)}" data-d="${esc(d.date)}">ดูรายละเอียด</button><button class="btn sm" data-act="adminEdit" data-v="${esc(v.videoId)}" data-d="${esc(d.date)}" data-name="${esc(v.productName)}" data-url="${esc(v.url)}">แก้ไข</button></div></div>`).join('') || '<div class="empty">ยังไม่มี</div>'}</div></div>`;
+  M().innerHTML = `<h1>ลงคลิป Supporter</h1><p class="muted small">ไม่ติดเวลาตัดรอบ และไม่นับในเกณฑ์ดูครบของสมาชิก</p>
+  <form class="panel sec" data-form="adminPost">
+    <div class="row"><label class="f grow"><span>ลงในบอร์ดของวันที่</span><select class="i" name="date"><option value="${esc(S.today)}" ${pd === S.today ? 'selected' : ''}>วันนี้ ${esc(thai(S.today))}</option><option value="${esc(addDay(S.today, 1))}" ${pd !== S.today ? 'selected' : ''}>พรุ่งนี้ ${esc(thai(addDay(S.today, 1)))}</option></select></label>
+    <label class="f grow"><span>แสดงให้</span><select class="i" name="groupId"><option value="*">ทุกกลุ่ม</option>${GROUPS.filter(g => g.status === 'active').map(g => `<option value="${esc(g.groupId)}" ${S.group === g.groupId ? 'selected' : ''}>เฉพาะ ${esc(g.name)}</option>`).join('')}</select></label></div>
+    <label class="f"><span>ลิงก์คลิป (Facebook หรือ Instagram)</span><input class="i" name="url" inputmode="url" autocapitalize="none" required></label>
+    <label class="f"><span>ชื่อสินค้า (คัดลอกจากตะกร้า Shopee)</span><textarea class="i" name="productName" required></textarea></label>
+    <button class="btn primary block" style="margin-top:16px">ลงคลิป</button></form>
+  ${list(d1, 'วันนี้')}${list(d2, 'พรุ่งนี้')}`;
+}
+function addDay(ymd, n) { const d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+
+async function aBoardSet() {
+  const [st, lg] = await Promise.all([api('adminSettings'), api('adminBoardLog')]);
+  const s = st.settings;
+  const bd = await api('adminBoards', { date: (await api('me')).postDate, groupId: '' });
+  const g = S.group;
+  M().innerHTML = `<h1>ตั้งค่าบอร์ด</h1>
+  <div class="panel sec"><h3>บอร์ดที่กำลังรับลิงก์ (วันที่ ${esc(bd.dateThai)})</h3>
+    <label class="f"><span>ใช้กับ</span><select class="i" id="scope"><option value="group" ${g ? 'selected' : ''}>เฉพาะ ${g ? esc(gname(g)) : '(เลือกกลุ่มด้านบนก่อน)'}</option><option value="all" ${g ? '' : 'selected'}>ทุกกลุ่ม</option></select></label>
+    <div class="row" style="margin-top:12px"><button class="btn danger grow" data-act="bctl" data-op="close">ปิดรับลิงก์</button><button class="btn grow" data-act="bctl" data-op="reopen">เปิดรับลิงก์อีกครั้ง</button></div>
+    <form data-form="bset" style="margin-top:6px"><div class="row"><label class="f grow"><span>จำนวนคนต่อบอร์ด (บอร์ดของวันนี้)</span><input class="i" type="number" min="2" name="maxMembers" required value="${esc((bd.boards.find(b => !g || b.groupId === g) || {}).maxClips || s.maxMembers)}"></label></div>
+      <button class="btn block" style="margin-top:12px">บันทึกจำนวนคน</button></form>
+    <div class="tw" style="margin-top:14px"><table><thead><tr><th>บอร์ด</th><th class="num">คน</th><th>รับลิงก์</th><th></th></tr></thead><tbody>${bd.boards.filter(b => !g || b.groupId === g).map(b => `<tr><td>${esc(b.groupName)} · ${esc(b.name)}</td><td class="num">${b.members}/${esc(b.cap)}</td><td>${b.closed ? '<span class="bad">ปิด</span>' : '<span class="ok">เปิด</span>'}</td><td><button class="btn sm danger" data-act="delBoard" data-b="${esc(b.boardId)}" data-n="${esc(b.groupName + ' · ' + b.name)}">ลบ</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">ยังไม่มีบอร์ด</td></tr>'}</tbody></table></div></div>
+  <form class="panel sec" data-form="settings"><h3>เกณฑ์และค่าระบบ</h3><p class="muted small">เกณฑ์ผ่าน: ดูคลิปเพื่อนในบอร์ดครบทุกคลิป (คลิปแอดมินไม่นับ) ค่าจำนวนคนใช้กับบอร์ดที่สร้างใหม่</p>
+    <div class="row">
+    <label class="f grow"><span>เวลาตัดรอบ (หลังเวลานี้ลงลิงก์ของวันถัดไป)</span><input class="i" type="time" name="postUntil" value="${esc(s.postUntil)}"></label>
+    <label class="f grow"><span>บอร์ดวันนี้ดูได้ถึง</span><input class="i" type="time" name="viewUntil" value="${esc(s.viewUntil)}"></label>
+    <label class="f grow"><span>คนต่อบอร์ด</span><input class="i" type="number" name="maxMembers" value="${esc(s.maxMembers)}"></label>
+    <label class="f grow"><span>ลิงก์ต่อคนต่อวัน</span><input class="i" type="number" name="maxPostsPerDay" value="${esc(s.maxPostsPerDay)}"></label>
+    <label class="f grow"><span>ดูไม่ครบ ล็อกกี่วัน</span><input class="i" type="number" name="lockDays" value="${esc(s.lockDays)}"></label>
+    <label class="f grow"><span>คลิป Supporter ต่อวัน</span><input class="i" type="number" name="adminClipsPerDay" value="${esc(s.adminClipsPerDay)}"></label>
+    <label class="f grow"><span>ความเหมือนชื่อสินค้าที่ผ่านอัตโนมัติ (0–1)</span><input class="i" name="proofSimilarity" inputmode="decimal" value="${esc(s.proofSimilarity)}"></label>
+    <label class="f grow"><span>เตือนเมื่อชื่อสินค้าสั้นกว่า (ตัวอักษร)</span><input class="i" type="number" name="shortNameWarn" value="${esc(s.shortNameWarn)}"></label></div>
+    <h3 style="margin-top:18px">เข้าด้วย LINE</h3><p class="muted small">ค่าจาก LINE Developers Console เว้นว่างไว้ถ้ายังไม่ใช้</p>
+    <div class="row"><label class="f grow"><span>LIFF ID</span><input class="i" name="liffId" value="${esc(s.liffId || '')}" placeholder="1234567890-AbCdEfGh" autocapitalize="none" spellcheck="false"></label>
+    <label class="f grow"><span>Channel ID</span><input class="i" name="lineChannelId" inputmode="numeric" value="${esc(s.lineChannelId || '')}" placeholder="1234567890"></label></div>
+    <button class="btn primary block" style="margin-top:14px">บันทึกค่าระบบ</button></form>
+  <div class="sec"><h3>บันทึกการเปลี่ยนแปลง</h3><div class="tw" style="margin-top:8px;max-height:320px"><table><thead><tr><th>เวลา</th><th>โดย</th><th>รายการ</th><th>รายละเอียด</th></tr></thead><tbody>${lg.items.map(r => `<tr><td>${esc(r.ts)}</td><td>${esc(r.by)}</td><td>${esc(r.action)}</td><td class="wrap tiny">${esc(r.detail)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">ยังไม่มี</td></tr>'}</tbody></table></div></div>`;
+}
+
+async function aVideo() {
+  if (!S.video) {
+    const d = await api('adminBoards', { date: S.date, groupId: S.group });
+    const all = d.adminClips.concat(...d.boards.map(b => b.clips.filter(c => !c.isAdmin)));
+    M().innerHTML = `<h1>รายคลิป</h1><p class="muted small">เลือกคลิปเพื่อดูคนกด คนยังไม่กด และปรับยอด</p><div class="sec">${clipTable(all)}</div>`;
+    return;
+  }
+  const d = await api('adminVideo', { videoId: S.video, date: S.date, groupId: S.group });
+  const v = d.video;
+  M().innerHTML = `<button class="btn sm ghost" data-act="videoBack">กลับไปรายการคลิป</button>
+  <div class="sec"><div class="row">${platTag(v.platform)} <span class="muted small">${esc(v.memberId)} · ${esc(v.board)}</span> ${v.status !== 'active' ? '<span class="tag s-bad">' + (v.status === 'paused' ? 'พักอยู่' : 'ลบแล้ว') + '</span>' : ''}</div><h2 class="break" style="margin-top:6px">${esc(v.productName)}</h2><a class="small break" href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.url)}</a></div>
+  <div class="stats sec"><div class="stat"><b>${v.adjusted}</b><span>คลิกรวม${v.adjust ? ' (ปรับ ' + (v.adjust > 0 ? '+' : '') + v.adjust + ')' : ''}</span></div><div class="stat"><b>${v.unique}</b><span>คนดูไม่ซ้ำ</span></div><div class="stat"><b>${v.repeat}</b><span>คลิกซ้ำ</span></div><div class="stat"><b class="warn">${v.notYet}</b><span>ยังไม่กด</span></div><div class="stat"><b>${v.copy}</b><span>คัดลอกลิงก์</span></div></div>
+  ${d.byGroup.length ? `<div class="sec"><h3>ยอดตามกลุ่มของคนกด</h3><div class="tw" style="margin-top:8px"><table><thead><tr><th>กลุ่ม</th><th class="num">คลิก</th><th class="num">ไม่ซ้ำ</th></tr></thead><tbody>${d.byGroup.map(g => `<tr><td>${esc(g.name)}</td><td class="num">${g.total}</td><td class="num">${g.unique}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+  <div class="row sec"><button class="btn grow" data-act="adminEdit" data-v="${esc(v.videoId)}" data-d="${esc(d.date)}" data-name="${esc(v.productName)}" data-url="${esc(v.url)}">แก้ไขลิงก์</button>${v.status === 'active' ? `<button class="btn grow" data-act="vstatus" data-s="paused">พักคลิป</button>` : `<button class="btn grow" data-act="vstatus" data-s="active">เปิดคลิปอีกครั้ง</button>`}${v.status !== 'deleted' ? `<button class="btn danger grow" data-act="vstatus" data-s="deleted">ลบคลิป</button>` : ''}</div>
+  <form class="panel sec" data-form="adjust"><h3>ปรับยอด</h3><p class="muted small">บันทึกแยก ไม่แก้ข้อมูลคลิกจริง ยกเลิกได้ภายหลัง</p><div class="row"><label class="f" style="flex:0 0 110px"><span>จำนวน (+/−)</span><input class="i" type="number" name="delta" required></label><label class="f grow"><span>เหตุผล</span><input class="i" name="reason" required minlength="3"></label></div><button class="btn block" style="margin-top:12px">บันทึกการปรับยอด</button></form>
+  ${d.adjustments.length ? `<div class="sec"><h3>ประวัติการปรับยอด</h3><div class="list">${d.adjustments.map(a => `<div class="row" style="justify-content:space-between"><span>${a.delta > 0 ? '+' : ''}${esc(a.delta)} · ${esc(a.reason)} <span class="tiny muted">${esc(a.ts)}</span></span>${a.status === 'active' ? `<button class="btn sm" data-act="undoAdj" data-a="${esc(a.adjId)}">ยกเลิก</button>` : '<span class="tag">ยกเลิกแล้ว</span>'}</div>`).join('')}</div></div>` : ''}
+  <div class="sec"><div class="row" style="justify-content:space-between"><h3>คนยังไม่กด (${d.notYet.length})</h3>${d.notYet.length ? '<button class="btn sm" data-act="copyNotYet">คัดลอกรายชื่อ</button>' : ''}</div><p class="small break" id="notYetList">${d.notYet.map(x => esc(x.memberId + ' ' + x.username)).join(', ') || '<span class="muted">ไม่มี</span>'}</p></div>
+  <div class="sec"><h3>คนกดแล้ว (${d.clickers.length})</h3><div class="tw" style="margin-top:8px"><table><thead><tr><th>สมาชิก</th><th>กลุ่ม</th><th class="num">ครั้ง</th><th class="num">คัดลอก</th><th>ล่าสุด</th></tr></thead><tbody>${d.clickers.map(c => `<tr><td>${esc(c.memberId)} <span class="muted">${esc(c.username)}</span></td><td>${esc(gname(c.groupId))}</td><td class="num">${c.count}</td><td class="num">${c.copy}</td><td>${esc(String(c.last).slice(11, 16))}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">ยังไม่มี</td></tr>'}</tbody></table></div></div>
+  ${d.proofs.length ? `<div class="sec"><h3>หลักฐาน</h3><div class="list">${d.proofs.map(p => `<div><span class="small muted">${esc(p.memberId)} · ${esc(p.label)} · ${esc(p.score)}</span><div class="break">${esc(p.text)}</div></div>`).join('')}</div></div>` : ''}`;
+  S.notYetText = d.notYet.map(x => x.memberId + ' ' + x.username).join('\n');
+}
+
+async function aToday() {
+  const d = await api('adminMembersToday', { date: S.date, groupId: S.group });
+  const rows = d.rows.filter(r => !S.mstat || r.status === S.mstat);
+  S.copyRows = rows;
+  M().innerHTML = `<h1>สมาชิก ${esc(d.dateThai)}</h1>
+  <div class="chips sec"><button class="chip ${!S.mstat ? 'on' : ''}" data-act="mstat" data-s="">ทั้งหมด<span class="n">${d.rows.length}</span></button>${d.statuses.map(s => `<button class="chip ${S.mstat === s ? 'on' : ''}" data-act="mstat" data-s="${esc(s)}">${esc(s)}<span class="n">${d.counts[s]}</span></button>`).join('')}</div>
+  <button class="btn block" data-act="copyMembers" ${rows.length ? '' : 'disabled'}>คัดลอกรายชื่อ ${rows.length} คน ไปทวงงาน</button>
+  <div class="tw sec"><table><thead><tr><th>รหัส</th><th>ชื่อ</th><th>กลุ่ม</th><th>บอร์ด</th><th>สถานะ</th><th class="num">ดู/ต้องดู</th><th class="num">ลิงก์</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.memberId)}</td><td>${esc(r.username)}</td><td>${esc(r.groupName)}</td><td>${esc(r.board)}</td><td>${statusTag(r.status)}</td><td class="num">${r.viewed}/${r.target}</td><td class="num">${r.posts}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">ไม่มีสมาชิกในสถานะนี้</td></tr>'}</tbody></table></div>`;
+}
+
+async function aSignups() {
+  const d = await api('adminSignups'); setBadge('signups', d.items.length);
+  M().innerHTML = `<h1>ผู้สมัครใหม่</h1>` + (d.items.length ? `<div class="list sec">${d.items.map(m => `<div data-u="${esc(m.uid)}"><div class="row" style="justify-content:space-between"><b>${esc(m.memberId)}</b><span class="tiny muted">${esc(m.createdAt)}</span></div><div>${esc(m.username)} · สมัครผ่าน ${esc(m.groupName)}</div>
+    <div class="row" style="margin-top:8px"><select class="i grow" style="flex:1 1 160px" aria-label="จัดเข้ากลุ่ม" id="sg-${esc(m.uid)}">${GROUPS.filter(g => g.status === 'active').map(g => `<option value="${esc(g.groupId)}" ${g.groupId === m.groupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select><button class="btn primary sm" data-act="decide" data-u="${esc(m.uid)}" data-ok="1">อนุมัติ</button><button class="btn danger sm" data-act="decide" data-u="${esc(m.uid)}" data-ok="">ปฏิเสธ</button></div>
+    <p class="tiny muted">ถ้าเปลี่ยนกลุ่ม ระบบจะออกรหัสประจำตัวใหม่ของกลุ่มนั้น</p></div>`).join('')}</div>` : '<div class="empty">ไม่มีผู้สมัครที่รออนุมัติ</div>');
+}
+
+async function aProofs() {
+  const d = await api('adminProofs', { status: 'pending' }); setBadge('proofs', d.items.length);
+  M().innerHTML = `<h1>ตรวจหลักฐาน</h1><p class="muted small">ชื่อสินค้าที่ระบบเทียบแล้วไม่ตรงพอ</p>` + (d.items.length ? `<div class="list sec">${d.items.map(p => `<div><div class="small muted">${esc(p.dateThai)} · ${esc(p.memberId)} ดูคลิปของ ${esc(p.owner)} · ความเหมือน ${esc(p.score)}</div>
+    <div class="sec" style="margin-top:6px"><div class="tiny muted">ที่สมาชิกวาง</div><div class="break">${esc(p.text)}</div><div class="tiny muted" style="margin-top:6px">ชื่อที่เจ้าของคลิปลงไว้</div><div class="break">${esc(p.expected)}</div></div>
+    <div class="row" style="margin-top:8px"><button class="btn primary sm grow" data-act="proof" data-p="${esc(p.proofId)}" data-ok="1">อนุมัติ</button><button class="btn danger sm grow" data-act="proof" data-p="${esc(p.proofId)}" data-ok="">ปฏิเสธ</button></div></div>`).join('')}</div>` : '<div class="empty">ไม่มีหลักฐานที่รอตรวจ</div>');
+}
+
+async function aMembers() {
+  const d = await api('adminMembers', { groupId: S.group, q: S.mq || '' });
+  M().innerHTML = `<h1>สมาชิกทั้งหมด</h1><form class="row sec" data-form="mq"><input class="i grow" style="flex:1 1 200px" name="q" placeholder="ค้นหาชื่อผู้ใช้ หรือรหัส" value="${esc(S.mq || '')}" type="search"><button class="btn sm">ค้นหา</button></form>
+  <p class="small muted">${d.items.length} คน${S.group ? ' ใน ' + esc(gname(S.group)) : ''}</p>
+  <div class="list">${d.items.map(m => `<div><div class="row" style="justify-content:space-between"><b>${esc(m.memberId)}</b>${m.status === 'suspended' ? '<span class="tag s-bad">ระงับ</span>' : (m.status === 'pending' ? '<span class="tag s-warn">รออนุมัติ</span>' : '')}${m.locked ? '<span class="tag s-warn">ใส่รหัสผิด ล็อก 15 นาที</span>' : ''}${m.postLockUntil ? '<span class="tag s-bad">ล็อกลงลิงก์ถึง ' + esc(thai(m.postLockUntil)) + '</span>' : ''}</div>
+    <div>${esc(m.username)}${m.line ? ' <span class="tag fb" style="color:#06C755;border-color:#06C75566">LINE</span>' : ''} · ${esc(m.groupName)}${m.idHistory ? ' <span class="tiny muted">รหัสเดิม ' + esc(m.idHistory) + '</span>' : ''}</div>
+    ${m.requestedGroupId ? `<div class="small warn">ขอย้ายไป ${esc(m.requestedGroupName)}</div>` : ''}${m.pendingGroupId ? `<div class="small acc">จะย้ายไป ${esc(m.pendingGroupName)} วันที่ ${esc(thai(m.pendingFrom))}</div>` : ''}
+    <div class="row" style="margin-top:8px"><select class="i" style="flex:1 1 140px;min-height:38px;padding:6px 10px" id="mv-${esc(m.uid)}" aria-label="ย้ายไปกลุ่ม"><option value="">ย้ายไปกลุ่ม…</option>${GROUPS.filter(g => g.status === 'active' && g.groupId !== m.groupId).map(g => `<option value="${esc(g.groupId)}" ${m.requestedGroupId === g.groupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>
+    <button class="btn sm" data-act="move" data-u="${esc(m.uid)}">ย้าย</button>${m.pendingGroupId ? `<button class="btn sm ghost" data-act="cancelMove" data-u="${esc(m.uid)}">ยกเลิกการย้าย</button>` : ''}<button class="btn sm" data-act="resetPw" data-u="${esc(m.uid)}" data-n="${esc(m.memberId)}">รีเซ็ตรหัส</button>${m.postLockUntil ? `<button class="btn sm cyan" data-act="unlock" data-u="${esc(m.uid)}" data-n="${esc(m.memberId)}">ปลดล็อกลงลิงก์</button>` : ''}
+    ${m.status === 'suspended' ? `<button class="btn sm" data-act="mstatus" data-u="${esc(m.uid)}" data-s="active">เปิดบัญชี</button>` : `<button class="btn sm danger" data-act="mstatus" data-u="${esc(m.uid)}" data-s="suspended">ระงับ</button>`}</div></div>`).join('') || '<div class="empty">ไม่พบสมาชิก</div>'}</div>`;
+}
+
+async function aAdjust() {
+  const d = await api('adminAdjustments');
+  M().innerHTML = `<h1>ปรับยอด</h1><p class="muted small">การปรับยอดทั้งหมด ไม่แก้ข้อมูลคลิกต้นฉบับ ปรับใหม่ได้ที่หน้ารายคลิป</p>` + (d.items.length ? `<div class="tw sec"><table><thead><tr><th>เวลา</th><th>คลิปวันที่</th><th class="num">ปรับ</th><th>เหตุผล</th><th>โดย</th><th></th></tr></thead><tbody>${d.items.map(a => `<tr><td>${esc(a.ts)}</td><td><a href="#" data-act="toVideoDate" data-v="${esc(a.videoId)}" data-d="${esc(a.videoDate)}">${esc(a.videoDateThai)}</a></td><td class="num">${Number(a.delta) > 0 ? '+' : ''}${esc(a.delta)}</td><td class="wrap">${esc(a.reason)}</td><td>${esc(a.by)}</td><td>${a.status === 'active' ? `<button class="btn sm" data-act="undoAdj" data-a="${esc(a.adjId)}">ยกเลิก</button>` : '<span class="tag">ยกเลิกแล้ว</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">ยังไม่มีการปรับยอด</div>');
+}
+
+async function aGroups() {
+  const d = await api('adminGroups'); GROUPS = d.items;
+  const site = d.siteUrl || (location.origin + location.pathname);
+  const joinLink = code => d.liffId ? 'https://liff.line.me/' + d.liffId + '?join=' + code : site.replace(/[?#].*$/, '') + '?join=' + code;
+  M().innerHTML = `<h1>จัดการกลุ่ม</h1>
+  <form class="panel sec" data-form="site"><h3>ลิงก์หน้าเว็บ</h3><p class="muted small">${d.liffId ? 'เปิดใช้การสมัครด้วย LINE แล้ว QR และลิงก์สมัครจะเปิดในแอป LINE (ลิงก์ liff.line.me)' : 'ใช้สร้าง QR และลิงก์สมัคร ควรเป็นลิงก์ GitHub Pages'}</p><input class="i" name="siteUrl" value="${esc(d.siteUrl || '')}" placeholder="${esc(location.origin + location.pathname)}" inputmode="url"><button class="btn block" style="margin-top:10px">บันทึกลิงก์หน้าเว็บ</button>${d.siteUrl ? '' : '<p class="hint">ยังไม่ได้ตั้ง ตอนนี้ QR ใช้ลิงก์ของหน้านี้</p>'}</form>
+  <div class="sec">${d.items.map(g => { const link = joinLink(g.inviteCode); return `<div class="panel" style="margin-top:12px"><div class="row" style="justify-content:space-between"><h3>${esc(g.name)}</h3><span class="small muted">สมาชิก ${g.members}${g.pending ? ' · รออนุมัติ ' + g.pending : ''}</span></div>
+    <div class="row" style="margin-top:10px;align-items:flex-start"><div class="qrbox" id="qr-${esc(g.groupId)}" data-link="${esc(link)}"></div><div class="grow" style="flex:1 1 180px"><div class="small muted">โค้ดเชิญ</div><div style="font-family:var(--head);font-size:1.4rem">${esc(g.inviteCode)}</div><div class="tiny muted break">${esc(link)}</div>
+    <div class="row" style="margin-top:10px"><button class="btn sm" data-act="saveQr" data-g="${esc(g.groupId)}" data-n="${esc(g.name)}">บันทึกรูป QR</button><button class="btn sm" data-act="copyJoin" data-l="${esc(link)}">คัดลอกลิงก์</button><button class="btn sm ghost" data-act="rotate" data-g="${esc(g.groupId)}">เปลี่ยนโค้ดเชิญ</button></div></div></div>
+    <form class="row" style="margin-top:12px" data-form="rename" data-g="${esc(g.groupId)}"><input class="i grow" style="flex:1 1 160px" name="name" value="${esc(g.name)}" aria-label="ชื่อกลุ่ม" maxlength="40"><button class="btn sm">เปลี่ยนชื่อ</button></form></div>`; }).join('')}</div>
+  <form class="panel sec" data-form="addGroup"><h3>เพิ่มกลุ่ม</h3><input class="i" name="name" placeholder="ชื่อกลุ่มใหม่" maxlength="40"><button class="btn primary block" style="margin-top:10px">เพิ่มกลุ่ม</button></form>`;
+  drawQrs();
+}
+function drawQrs(tries = 0) {
+  if (typeof QRCode === 'undefined') { if (tries < 20) setTimeout(() => drawQrs(tries + 1), 300); else document.querySelectorAll('.qrbox').forEach(el => { el.style.cssText = 'padding:10px;color:#333;line-height:1.4'; el.textContent = 'โหลดตัวสร้าง QR ไม่ได้'; }); return; }
+  document.querySelectorAll('.qrbox[data-link]').forEach(el => { el.innerHTML = ''; new QRCode(el, { text: el.dataset.link, width: 400, height: 400, correctLevel: QRCode.CorrectLevel.M }); });
+}
+function saveQr(gid, name) {
+  const box = document.getElementById('qr-' + gid); if (!box) return;
+  const src = box.querySelector('canvas') || box.querySelector('img'); if (!src) return toast('ยังสร้าง QR ไม่เสร็จ', true);
+  const c = document.createElement('canvas'); c.width = 800; c.height = 980; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 800, 980); g.addColorStop(0, '#8b5cf6'); g.addColorStop(1, '#ec4899'); x.fillStyle = g; x.fillRect(0, 0, 800, 980);
+  x.fillStyle = '#fff'; x.beginPath(); if (x.roundRect) x.roundRect(100, 190, 600, 600, 32); else x.rect(100, 190, 600, 600); x.fill();
+  x.drawImage(src, 140, 230, 520, 520);
+  x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = '600 64px Mitr, sans-serif'; x.fillText(name, 400, 120);
+  x.font = '400 34px "IBM Plex Sans Thai", sans-serif'; x.fillText('สแกนเพื่อสมัครสมาชิก Reellife', 400, 860);
+  x.font = '500 30px Mitr, sans-serif'; x.fillText('โค้ด ' + (box.dataset.link.split('join=')[1] || ''), 400, 915);
+  const url = c.toDataURL('image/png');
+  modal(`<h2>QR ${esc(name)}</h2><img src="${url}" alt="QR สมัคร ${esc(name)}" style="width:100%;border-radius:14px;margin:10px 0"><div class="row"><a class="btn primary grow" href="${url}" download="Reellife-QR-${esc(gid)}.png">ดาวน์โหลดรูป</a><button class="btn grow" data-act="closeModal">ปิด</button></div><p class="tiny muted">บน iPhone กดค้างที่รูปแล้วเลือกบันทึกรูปภาพ</p>`);
+}
+async function aAccount() {
+  M().innerHTML = `<h1>บัญชี Supporter</h1>${pwForm()}<button class="btn danger block sec" data-act="logout">ออกจากระบบ</button>`;
+}
+
+/* ====== เหตุการณ์ ====== */
+const ACT = {
+  reload: () => location.reload(),
+  forgot: () => modal(`<h2>ลืมรหัสผ่าน</h2><ol class="small" style="padding-left:20px"><li>แจ้งแอดมินกลุ่ม พร้อมบอกรหัสประจำตัว (RM-xx-xxxxx) หรือชื่อผู้ใช้</li><li>แอดมินจะรีเซ็ตและส่งรหัสชั่วคราวให้</li><li>เข้าสู่ระบบด้วยรหัสชั่วคราว แล้วตั้งรหัสใหม่ทันที</li></ol><button class="btn block" data-act="closeModal">เข้าใจแล้ว</button>`),
+  closeModal: () => closeModal(),
+  closeModalBg: (el, ev) => { if (ev.target === el) closeModal(); },
+  logout: async () => { const t = S.token; logoutLocal(); api('logout', {}, { token: t, noAuthRedirect: true }).catch(() => {}); GROUPS = []; S.tab = 'board'; S.atab = 'overview'; S.date = ''; S.today = ''; S.group = ''; S.video = null; render(); },
+  tab: el => { S.tab = el.dataset.tab; S.page = 1; window.scrollTo(0, 0); renderMember(); },
+  atab: el => { S.atab = el.dataset.tab; if (el.dataset.tab === 'video' && !el.dataset.keep) S.video = null; document.querySelectorAll('.atop .chip').forEach(c => { c.classList.toggle('on', c === el); c.setAttribute('aria-selected', c === el); }); window.scrollTo(0, 0); loadAdminTab(); },
+  filter: el => { S.filter = el.dataset.f; S.page = 1; document.querySelectorAll('[data-act="filter"]').forEach(c => c.classList.toggle('on', c === el)); drawClips(); },
+  more: () => { S.page++; drawClips(); },
+  open: el => openClip(el),
+  copyLink: el => copyLink(el),
+  copyField: async () => { const f = $('#copyField'); f.select(); toast((await copyText(f.value)) ? 'คัดลอกแล้ว' : 'กดค้างที่ลิงก์เพื่อคัดลอก'); },
+  copyId: async () => { toast((await copyText(S.me.memberId)) ? 'คัดลอกรหัสแล้ว' : 'คัดลอกไม่ได้ จดรหัสไว้แทน'); },
+  saveId: () => saveIdImage(),
+  toPending: () => render(),
+  recheck: el => withBusy(el, async () => { const d = await api('me'); S.me = d.me; if (S.me.status === 'pending') toast('ยังรออนุมัติ'); render(); }),
+  dismissNotice: el => withBusy(el, async () => { await api('dismissNotice'); S.me.notice = ''; const n = el.closest('.note'); if (n) n.remove(); }),
+  editMine: el => editMine(el.dataset.v),
+  pickDate: el => { S.date = el.dataset.d; S.video = null; const di = $('[data-input="date"]'); if (di) di.value = S.date; document.querySelectorAll('[data-act="pickDate"]').forEach(c => c.classList.toggle('on', c === el)); loadAdminTab(); },
+  bdate: el => { S.bdate = el.dataset.d; S.page = 1; drawBoard(); },
+  filterTodo: () => { S.filter = 'todo'; S.page = 1; drawBoard(); const l = $('#cliplist'); if (l) l.scrollIntoView({ behavior: 'smooth' }); },
+  goTodo: el => { S.tab = 'board'; S.bdate = el.dataset.d; S.filter = 'todo'; S.page = 1; renderMember(); },
+  unlock: el => confirmBox('ปลดล็อกให้ ' + el.dataset.n + ' ลงลิงก์ได้ทันที?', () => withBusy(el, async () => { const r = await api('adminUnlockMember', { uid: el.dataset.u }); toast('ปลดล็อกแล้ว ลงลิงก์ของวันที่ ' + r.postDateThai + ' ได้'); closeModal(); loadAdminTab(); })),
+  pickGroup: el => { S.group = S.group === el.dataset.g ? '' : el.dataset.g; const sel = $('[data-input="group"]'); if (sel) sel.value = S.group; loadAdminTab(); },
+  toVideo: (el, ev) => { if (ev.target.closest('[data-stop]')) return; S.video = el.dataset.v; S.atab = 'video'; document.querySelectorAll('.atop .chip').forEach(c => c.classList.toggle('on', c.dataset.tab === 'video')); window.scrollTo(0, 0); loadAdminTab(); },
+  toVideoDate: (el, ev) => { ev.preventDefault(); S.date = el.dataset.d; const di = $('[data-input="date"]'); if (di) di.value = S.date; ACT.toVideo(el, ev); },
+  videoBack: () => { S.video = null; loadAdminTab(); },
+  vstatus: el => {
+    const st = el.dataset.s; if (st === 'deleted' && !confirmBox('ลบคลิปนี้? คลิปจะหายจากบอร์ดและไม่นับในเกณฑ์', () => doV())) return; doV();
+    function doV() { withBusy(el, async () => { await api('adminSetVideoStatus', { videoId: S.video, date: S.date, status: st }); toast({ paused: 'พักคลิปแล้ว', active: 'เปิดคลิปแล้ว', deleted: 'ลบคลิปแล้ว' }[st]); closeModal(); loadAdminTab(); }); }
+  },
+  undoAdj: el => withBusy(el, async () => { await api('adminUndoAdjust', { adjId: el.dataset.a }); toast('ยกเลิกการปรับยอดแล้ว'); loadAdminTab(); }),
+  copyNotYet: async () => toast((await copyText(S.notYetText || '')) ? 'คัดลอกรายชื่อแล้ว' : 'คัดลอกไม่ได้', false),
+  mstat: el => { S.mstat = el.dataset.s; loadAdminTab(); },
+  copyMembers: async () => { const t = (S.copyRows || []).map(r => r.memberId + ' ' + r.username + ' — ' + r.status + ' (' + r.viewed + '/' + r.target + ')').join('\n'); toast((await copyText(t)) ? 'คัดลอก ' + S.copyRows.length + ' รายชื่อแล้ว' : 'คัดลอกไม่ได้', false); },
+  decide: el => withBusy(el, async () => { const uid = el.dataset.u; const ok = !!el.dataset.ok; const g = document.getElementById('sg-' + uid); const r = await api('adminDecideSignup', { uid, approve: ok, groupId: g ? g.value : '' }); toast(ok ? 'อนุมัติ ' + r.member.memberId + ' แล้ว' : 'ปฏิเสธแล้ว'); loadAdminTab(); }),
+  proof: el => withBusy(el, async () => { await api('adminDecideProof', { proofId: el.dataset.p, approve: !!el.dataset.ok }); toast(el.dataset.ok ? 'อนุมัติหลักฐานแล้ว' : 'ปฏิเสธหลักฐานแล้ว'); loadAdminTab(); }),
+  move: el => { const s = document.getElementById('mv-' + el.dataset.u); if (!s || !s.value) return toast('เลือกกลุ่มปลายทางก่อน', true); const gname2 = s.options[s.selectedIndex].text; confirmBox('ย้ายไป ' + gname2 + ' ทันที? สมาชิกจะได้รหัสประจำตัวใหม่ ลิงก์ที่ลงไว้แล้วอยู่บอร์ดเดิม และสิทธิ์ลงลิงก์ของวันนี้ไม่รีเซ็ต', () => withBusy(el, async () => { const r = await api('adminMoveMember', { uid: el.dataset.u, groupId: s.value }); toast('ย้ายไป ' + r.member.groupName + ' แล้ว รหัสใหม่ ' + r.member.memberId); closeModal(); loadAdminTab(); })); },
+  cancelMove: el => withBusy(el, async () => { await api('adminMoveMember', { uid: el.dataset.u, groupId: '' }); toast('ยกเลิกการย้ายแล้ว'); loadAdminTab(); }),
+  resetPw: el => confirmBox('รีเซ็ตรหัสผ่านของ ' + el.dataset.n + '? รหัสเดิมจะใช้ไม่ได้ทันที', () => withBusy(el, async () => { const r = await api('adminResetPassword', { uid: el.dataset.u }); modal(`<h2>รหัสชั่วคราว</h2><p class="muted small">ส่งให้ ${esc(r.memberId)} (${esc(r.username)}) เข้าสู่ระบบครั้งถัดไปต้องตั้งรหัสใหม่</p><div class="idcard"><div class="id" id="tmpPw">${esc(r.tempPassword)}</div></div><div class="row" style="margin-top:12px"><button class="btn primary grow" data-act="copyTmp" data-t="${esc(r.tempPassword)}">คัดลอก</button><button class="btn grow" data-act="closeModal">ปิด</button></div>`); })),
+  copyTmp: async el => toast((await copyText(el.dataset.t)) ? 'คัดลอกแล้ว' : 'จดรหัสไว้แทน'),
+  mstatus: el => { const go = () => withBusy(el, async () => { await api('adminSetMemberStatus', { uid: el.dataset.u, status: el.dataset.s }); toast(el.dataset.s === 'suspended' ? 'ระงับบัญชีแล้ว' : 'เปิดบัญชีแล้ว'); closeModal(); loadAdminTab(); }); if (el.dataset.s === 'suspended') confirmBox('ระงับบัญชีนี้? สมาชิกจะถูกออกจากระบบทันที', go); else go(); },
+  bctl: el => { const scope = $('#scope').value; if (scope === 'group' && !S.group) return toast('เลือกกลุ่มด้านบนก่อน หรือเลือก "ทุกกลุ่ม"', true); const op = el.dataset.op; const go = () => withBusy(el, async () => { const r = await api('adminBoardControl', { op, scope, groupId: S.group }); toast({ close: 'ปิดรับลิงก์แล้ว', reopen: 'เปิดรับลิงก์แล้ว' }[op] + ' (' + r.updated + ' บอร์ด)'); closeModal(); loadAdminTab(); }); if (op === 'close') confirmBox('ปิดรับลิงก์ตอนนี้? สมาชิกจะลงลิงก์ไม่ได้จนกว่าจะเปิดอีกครั้ง (ยังกดดูคลิปได้)', go); else go(); },
+  delBoard: el => {
+    const date = el.dataset.b.slice(0, 10);
+    modal(`<form data-form="delBoard" data-b="${esc(el.dataset.b)}"><h2>ลบ ${esc(el.dataset.n)}</h2><p class="small">คลิปทั้งหมดในบอร์ดนี้จะถูกลบออกจากบอร์ด พิมพ์วันที่ <b>${esc(thai(date))}</b> เพื่อยืนยัน</p><input class="i" name="confirm" autocomplete="off" placeholder="${esc(thai(date))}"><div class="row" style="margin-top:12px"><button class="btn danger grow">ลบบอร์ด</button><button type="button" class="btn grow" data-act="closeModal">ยกเลิก</button></div></form>`);
+  },
+  adminEdit: el => modal(`<form data-form="adminEdit" data-v="${esc(el.dataset.v)}" data-d="${esc(el.dataset.d || S.date)}"><h2>แก้ไขลิงก์</h2><p class="small muted">แอดมินแก้ได้ทุกเมื่อ ระบบบันทึกประวัติการแก้ไว้</p><label class="f"><span>ชื่อสินค้า</span><textarea class="i" name="productName" required>${esc(el.dataset.name)}</textarea></label><label class="f"><span>ลิงก์</span><input class="i" name="url" value="${esc(el.dataset.url)}"></label><div class="row" style="margin-top:12px"><button class="btn primary grow">บันทึก</button><button type="button" class="btn grow" data-act="closeModal">ยกเลิก</button></div></form>`),
+  saveQr: el => saveQr(el.dataset.g, el.dataset.n),
+  copyJoin: async el => toast((await copyText(el.dataset.l)) ? 'คัดลอกลิงก์สมัครแล้ว' : 'คัดลอกไม่ได้'),
+  rotate: el => confirmBox('เปลี่ยนโค้ดเชิญ? QR และลิงก์เดิมจะใช้สมัครไม่ได้อีก', () => withBusy(el, async () => { await api('adminRotateInvite', { groupId: el.dataset.g }); toast('เปลี่ยนโค้ดเชิญแล้ว'); closeModal(); loadAdminTab(); })),
+  lineLogin: el => withBusy(el, () => lineStart('login', '')),
+  lineJoin: el => withBusy(el, () => lineStart('login', el.dataset.code)),
+  lineLink: el => withBusy(el, () => lineStart('link', '')),
+  confirmYes: () => { const f = window.__confirmFn; window.__confirmFn = null; if (f) f(); },
+};
+function confirmBox(msg, fn) {
+  window.__confirmFn = fn;
+  modal(`<h2>ยืนยัน</h2><p>${esc(msg)}</p><div class="row" style="margin-top:14px"><button class="btn danger grow" data-act="confirmYes">ยืนยัน</button><button class="btn grow" data-act="closeModal">ยกเลิก</button></div>`);
+  return false;
+}
+
+const FORM = {
+  login: (f, btn) => withBusy(btn, async () => { const d = await api('login', { login: f.login.value.trim(), password: f.password.value }); setToken(d.token, d.me); S.tab = 'board'; render(); }),
+  register: (f, btn) => withBusy(btn, async () => {
+    const u = f.username.value.trim();
+    if (!/^[A-Za-z0-9_]{4,20}$/.test(u)) throw new Error('ชื่อผู้ใช้ใช้ได้เฉพาะตัวอักษรภาษาอังกฤษ ตัวเลข หรือ _ ยาว 4–20 ตัว');
+    if (f.p1.value.length < 8) throw new Error('รหัสผ่านต้องมีอย่างน้อย 8 ตัว');
+    if (f.p1.value !== f.p2.value) throw new Error('รหัสผ่านสองช่องไม่ตรงกัน');
+    const d = await api('register', { code: f.dataset.code, username: u, password: f.p1.value });
+    setToken(d.token, d.me); showRegistered(d);
+  }),
+  mustChange: (f, btn) => withBusy(btn, async () => { if (f.p1.value !== f.p2.value) throw new Error('รหัสผ่านสองช่องไม่ตรงกัน'); const d = await api('changePassword', { newPassword: f.p1.value }); S.me = d.me; toast('ตั้งรหัสผ่านใหม่แล้ว'); render(); }),
+  setPw: (f, btn) => withBusy(btn, async () => { if (f.p1.value !== f.p2.value) throw new Error('รหัสผ่านสองช่องไม่ตรงกัน'); const d = await api('changePassword', { newPassword: f.p1.value }); S.me = d.me; toast('ตั้งรหัสผ่านสำรองแล้ว'); loadAccount(); }),
+  changePw: (f, btn) => withBusy(btn, async () => { if (f.p1.value !== f.p2.value) throw new Error('รหัสผ่านใหม่สองช่องไม่ตรงกัน'); await api('changePassword', { oldPassword: f.old.value, newPassword: f.p1.value }); f.reset(); toast('เปลี่ยนรหัสผ่านแล้ว'); }),
+  requestMove: (f, btn) => withBusy(btn, async () => { const d = await api('requestMove', { groupId: f.groupId.value }); S.me = d.me; toast(f.groupId.value ? 'ส่งคำขอย้ายกลุ่มแล้ว แอดมินจะเป็นคนย้ายให้' : 'ยกเลิกคำขอแล้ว'); }),
+  post: (f, btn) => withBusy(btn, async () => {
+    const d = await api('postClip', { url: f.url.value.trim(), productName: f.productName.value.trim() });
+    toast('ส่งลิงก์แล้ว: ' + d.boardName);
+    if (d.warning) setTimeout(() => toast(d.warning, true), 300);
+    S.bdate = d.date; S.tab = d.slot === '1' ? 'board' : 'post'; staleBoard(); renderMember();
+  }),
+  editMine: (f, btn) => withBusy(btn, async () => {
+    const p = S.board.myPosts.find(x => x.videoId === f.dataset.v);
+    const data = { videoId: f.dataset.v, date: f.dataset.d, productName: f.productName.value.trim() };
+    if (!f.url.disabled && f.url.value.trim() !== p.url) data.url = f.url.value.trim();
+    await api('editClip', data); toast('บันทึกการแก้ไขแล้ว'); closeModal(); staleBoard(); loadPost();
+  }),
+  proof: (f, btn) => withBusy(btn, async () => { const d = await api('submitProof', { videoId: f.dataset.v, text: f.text.value.trim() }); toast('หลักฐาน: ' + d.label, d.status === 'pending'); updateClipLocal(f.dataset.v, { proof: d.status }); }),
+  adminPost: (f, btn) => withBusy(btn, async () => { const d = await api('adminPost', { url: f.url.value.trim(), productName: f.productName.value.trim(), groupId: f.groupId.value, date: f.date.value }); toast('ลงคลิปแล้ว: ' + d.scope + ' · วันที่ ' + d.dateThai); loadAdminTab(); }),
+  adminEdit: (f, btn) => withBusy(btn, async () => { await api('editClip', { videoId: f.dataset.v, date: f.dataset.d, productName: f.productName.value.trim(), url: f.url.value.trim() }); toast('บันทึกการแก้ไขแล้ว'); closeModal(); loadAdminTab(); }),
+  bset: (f, btn) => { const scope = $('#scope').value; if (scope === 'group' && !S.group) return toast('เลือกกลุ่มด้านบนก่อน หรือเลือก "ทุกกลุ่ม"', true); return withBusy(btn, async () => { const r = await api('adminBoardControl', { op: 'set', scope, groupId: S.group, maxMembers: f.maxMembers.value }); toast('บันทึกแล้ว (' + r.updated + ' บอร์ด)'); loadAdminTab(); }); },
+  settings: (f, btn) => withBusy(btn, async () => { const s = {}; ['maxMembers', 'lockDays', 'adminClipsPerDay', 'maxPostsPerDay', 'postUntil', 'viewUntil', 'proofSimilarity', 'shortNameWarn', 'liffId', 'lineChannelId'].forEach(k => { s[k] = f[k].value.trim(); }); const r = await api('adminSaveSettings', { settings: s }); toast(Object.keys(r.changed).length ? 'บันทึกค่าระบบแล้ว' : 'ไม่มีค่าที่เปลี่ยน'); if (r.changed.liffId != null) { CFG.liffId = r.settings.liffId; localStorage.setItem(CFG_KEY, JSON.stringify(CFG)); } loadAdminTab(); }),
+  delBoard: (f, btn) => withBusy(btn, async () => { const r = await api('adminDeleteBoard', { boardId: f.dataset.b, confirm: f.confirm.value.trim() }); toast('ลบบอร์ดแล้ว (' + r.clipsRemoved + ' คลิป)'); closeModal(); loadAdminTab(); }),
+  adjust: (f, btn) => withBusy(btn, async () => { await api('adminAdjust', { videoId: S.video, date: S.date, delta: Number(f.delta.value), reason: f.reason.value.trim() }); toast('บันทึกการปรับยอดแล้ว'); loadAdminTab(); }),
+  mq: f => { S.mq = f.q.value.trim(); loadAdminTab(); },
+  site: (f, btn) => withBusy(btn, async () => { await api('adminSaveSettings', { settings: { siteUrl: f.siteUrl.value.trim() } }); toast('บันทึกลิงก์หน้าเว็บแล้ว'); loadAdminTab(); }),
+  rename: (f, btn) => withBusy(btn, async () => { await api('adminRenameGroup', { groupId: f.dataset.g, name: f.name.value.trim() }); GROUPS = []; toast('เปลี่ยนชื่อกลุ่มแล้ว'); renderAdmin(); }),
+  addGroup: (f, btn) => withBusy(btn, async () => { const r = await api('adminCreateGroup', { name: f.name.value.trim() }); GROUPS = []; toast('เพิ่ม ' + r.group.name + ' แล้ว'); renderAdmin(); }),
+};
+
+document.addEventListener('click', ev => {
+  const el = ev.target.closest('[data-act]'); if (!el) return;
+  const fn = ACT[el.dataset.act]; if (!fn) return;
+  if (el.tagName === 'A' && el.dataset.act !== 'toVideoDate') ev.preventDefault();
+  fn(el, ev);
+});
+document.addEventListener('submit', ev => {
+  const f = ev.target.closest('form[data-form]'); if (!f) return;
+  ev.preventDefault();
+  const fn = FORM[f.dataset.form]; if (fn) fn(f, f.querySelector('button:not([type="button"])'));
+});
+let qTimer;
+document.addEventListener('input', ev => {
+  const el = ev.target;
+  if (el.dataset.input === 'q') { clearTimeout(qTimer); qTimer = setTimeout(() => { S.q = el.value; S.page = 1; drawClips(); }, 200); }
+  if (el.name === 'productName' && $('#nameHint') && S.board) {
+    const n = el.value.replace(/\s+/g, '').length; const lim = S.board.shortNameWarn || 20;
+    $('#nameHint').innerHTML = n && n < lim ? '<span class="warn">ชื่อสั้นผิดปกติ อาจพิมพ์เอง ควรคัดลอกชื่อเต็มจากตะกร้า Shopee</span>' : 'วางชื่อเต็มจากตะกร้า เพื่อให้เพื่อนส่งหลักฐานได้ตรง';
+  }
+});
+document.addEventListener('change', ev => {
+  const el = ev.target;
+  if (el.dataset.input === 'group') { S.group = el.value; loadAdminTab(); }
+  if (el.dataset.input === 'date') { S.date = el.value || S.today; S.video = null; document.querySelectorAll('[data-act="pickDate"]').forEach(c => c.classList.toggle('on', c.dataset.d === S.date)); loadAdminTab(); }
+});
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && $('#layer').innerHTML) closeModal(); });
+window.addEventListener('pageshow', ev => { if (ev.persisted && S.me && S.me.role === 'member' && S.tab === 'board') { staleBoard(); loadBoard(); } });
+
+boot();
 </script>
 </body>
 </html>

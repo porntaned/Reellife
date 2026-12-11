@@ -6,7 +6,7 @@
 
 const SPREADSHEET_ID = '1GDGH09TLaeiMGbo5GJq5rYaokP2R0-BupPWUBycBpwA';
 const TZ = 'Asia/Bangkok';
-const APP_VERSION = '3.3.0';
+const APP_VERSION = '4.0.1'; // 4.x = ระบบบอร์ด (ไม่มีกลุ่ม)
 const HASH_ITER = 1000;
 const TOKEN_DAYS = 7;
 const MAX_FAIL = 5;
@@ -20,7 +20,7 @@ const SCHEMA = {
   Groups: ['groupId', 'name', 'inviteCode', 'status', 'nextSeq', 'createdAt'],
   Members: ['uid', 'memberId', 'username', 'displayName', 'passHash', 'salt', 'role', 'status', 'groupId',
     'requestedGroupId', 'pendingGroupId', 'pendingFrom', 'mustChange', 'failCount', 'lockUntil',
-    'createdAt', 'approvedAt', 'idHistory', 'notice', 'signupGroupId', 'lineUserId', 'postLockUntil', 'gateWaive'],
+    'createdAt', 'approvedAt', 'idHistory', 'notice', 'signupGroupId', 'lineUserId', 'postLockUntil', 'gateWaive', 'lastBoardDate'],
   Sessions: ['token', 'uid', 'createdAt', 'expiresAt', 'revoked'],
   Boards: ['date', 'boardId', 'groupId', 'boardNo', 'status', 'postUntil', 'viewUntil', 'maxClips', 'closed', 'createdAt'],
   Videos: ['date', 'videoId', 'boardId', 'groupId', 'uid', 'memberId', 'url', 'platform', 'productName',
@@ -48,6 +48,7 @@ const DEFAULT_SETTINGS = {
   shortNameWarn: '20',
   siteUrl: '',
   seqUid: '0',
+  seqMember: '0',         // ลำดับรหัสประจำตัวแบบใหม่ RM-xxxxx
   lastStatsDate: '',
   archiveVersion: '1',
   liffId: '2013001621-EEHH2F9v', // LIFF ID จาก LINE Developers (แก้ได้ในหน้าแอดมิน)
@@ -55,7 +56,7 @@ const DEFAULT_SETTINGS = {
 };
 
 const STATUS = {
-  PASS: 'ผ่านเกณฑ์', UNDER: 'ดูไม่ครบ', NOPOST: 'ยังไม่ลงคลิป', NOHELP: 'ลงคลิปแต่ไม่ช่วย', ABSENT: 'ไม่เข้าเลย', LOCKED: 'ถูกล็อก',
+  PASS: 'ผ่านเกณฑ์', UNDER: 'ส่งงานไม่ครบ', NOPOST: 'ยังไม่ลงคลิป', NOHELP: 'ลงคลิปแต่ไม่ช่วย', ABSENT: 'ไม่เข้าเลย', LOCKED: 'ถูกล็อก',
 };
 
 /* ------------------------------------------------------------------ */
@@ -90,6 +91,8 @@ function addMin_(hm, m) {
 function isHM_(s) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(s || '')); }
 function isYmd_(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')); }
 function boardName_(no, date) { return 'บอร์ด ' + pad_(no, 2) + ' - ' + thaiDate_(date); }
+/** ชื่อบอร์ดที่แสดง: ชื่อบอร์ด (แท็บ Groups) · วันที่ */
+function bName_(b) { return groupName_(b.groupId) + ' · ' + thaiDate_(b.date); }
 function rid_(prefix) { return prefix + Utilities.getUuid().replace(/-/g, '').slice(0, 12); }
 function err_(msg, code) { const e = new Error(msg); e.userMsg = msg; e.code = code || 'ERR'; throw e; }
 function clean_(v) {
@@ -131,7 +134,7 @@ function sheet_(name) {
   return sh;
 }
 function cols_(name) { return SCHEMA[name]; }
-const DATE_COLS = { date: 1, boardDate: 1, videoDate: 1, pendingFrom: 1, postLockUntil: 1, gateWaive: 1, lastStatsDate: 1 };
+const DATE_COLS = { date: 1, boardDate: 1, videoDate: 1, pendingFrom: 1, postLockUntil: 1, gateWaive: 1, lastStatsDate: 1, lastBoardDate: 1 };
 const GROUP_COLS = { groupId: 1, viewerGroupId: 1, signupGroupId: 1, requestedGroupId: 1, pendingGroupId: 1 };
 /** แปลงค่าที่ Sheets อาจแปลงเป็นวันที่/ตัวเลขกลับเป็นข้อความรูปแบบที่ระบบใช้ */
 function cellStr_(col, v) {
@@ -281,12 +284,22 @@ function saveMember_(m) {
   updateObj_('Members', m);
   cache_().remove('u:' + m.uid);
 }
-function nextMemberId_(gid) {
-  const g = readAll_('Groups').find(x => x.groupId === gid);
-  if (!g) err_('ไม่พบกลุ่ม');
-  const seq = Number(g.nextSeq || '1');
-  g.nextSeq = String(seq + 1); updateObj_('Groups', g); forgetGroups_();
-  return 'RM-' + gid + '-' + pad_(seq, 5);
+/** รหัสประจำตัวแบบใหม่ไม่ผูกกับบอร์ด (รหัสเดิม RM-xx-xxxxx ยังใช้ได้) */
+function nextMemberId_() {
+  const n = num_('seqMember') + 1; setSetting_('seqMember', n); return 'RM-' + pad_(n, 5);
+}
+/** ย้ายสมาชิกไปบอร์ดตามลิงก์ — วันละ 1 บอร์ด: ถ้าลงลิงก์ของวันที่เปิดรับอยู่แล้ว จะย้ายไม่ได้จนรอบถัดไป */
+function joinBoard_(m, g) {
+  const X = postDate_();
+  if (m.groupId === g.groupId) return { ok: true, msg: 'คุณอยู่ ' + g.name + ' แล้ว' };
+  const mine = myVideos_(X, m.uid);
+  if (mine.length) {
+    const hb = boardById_(X, mine[0].boardId);
+    return { ok: false, msg: 'วันที่ ' + thaiDate_(X) + ' คุณลงลิงก์ใน ' + (hb ? groupName_(hb.groupId) : 'บอร์ดเดิม') + ' แล้ว (วันละ 1 บอร์ด) ใช้ลิงก์ ' + g.name + ' ได้ในรอบถัดไป' };
+  }
+  m.groupId = g.groupId; m.requestedGroupId = ''; m.pendingGroupId = ''; m.pendingFrom = '';
+  saveMember_(m);
+  return { ok: true, msg: 'เข้า ' + g.name + ' แล้ว ลงลิงก์ของวันที่ ' + thaiDate_(X) + ' ได้เลย' };
 }
 function publicMember_(m) {
   return {
@@ -445,38 +458,59 @@ function boardMembers_(vids, boardId) {
   const u = {}; vids.forEach(v => { if (v.boardId === boardId && v.isAdmin !== '1' && v.status !== 'deleted') u[v.uid] = 1; });
   return Object.keys(u).length;
 }
-/** หาบอร์ดของกลุ่มที่ยังมีที่ว่าง ถ้าเต็มทุกบอร์ดจะเปิดบอร์ดใหม่ (เมื่อ peek=false) */
+/** บอร์ดที่สมาชิกเลือกไว้ (คืน null ถ้าปิดหรือเต็ม) */
 function pickBoard_(date, gid, vids, peek) {
   const bs = groupBoards_(date, gid);
   if (!bs.length) return null;
-  if (bs[0].closed === '1') return null;
-  for (let i = 0; i < bs.length; i++) {
-    const free = memberCap_(bs[i]) - boardMembers_(vids, bs[i].boardId);
-    if (free > 0 && bs[i].closed !== '1') { bs[i]._free = free; return bs[i]; }
-  }
-  const last = bs[bs.length - 1];
-  const nb = newBoardObj_(date, gid, Number(last.boardNo) + 1, bs[0]);
-  if (peek) { nb._free = memberCap_(nb); return nb; }
-  appendRows_('Boards', [nb]); forget_('Boards'); bump_('boards:' + date);
-  return nb;
+  // ระบบบอร์ด: 1 ลิงก์ = 1 บอร์ดต่อวัน ไม่เปิดบอร์ดล้นอัตโนมัติ
+  const b = bs[0];
+  if (b.closed === '1') return null;
+  const free = memberCap_(b) - boardMembers_(vids, b.boardId);
+  if (free <= 0) return null;
+  b._free = free; return b;
 }
-/** ตรวจว่าลงลิงก์ของวันที่ X ได้ไหม (ต้องดูคลิปเพื่อนในบอร์ดวันก่อนหน้าครบ / ไม่ถูกล็อก) */
+/** ตรวจว่าลงลิงก์ของวันที่ X ได้ไหม (ต้องส่งหลักฐานผ่านครบทุกคลิปในบอร์ดล่าสุดก่อน / ไม่ถูกล็อก) */
 function gate_(m, X) {
   if (m.gateWaive && m.gateWaive >= X) return { ok: true };
   if (m.postLockUntil && m.postLockUntil >= X) {
     return { ok: false, code: 'LOCKED', lockUntil: m.postLockUntil, msg: 'ถูกล็อกการลงลิงก์ถึงวันที่ ' + thaiDate_(m.postLockUntil) + ' เพราะดูคลิปเพื่อนไม่ครบ ลงได้อีกครั้งเป็นลิงก์ของวันที่ ' + thaiDate_(addDays_(m.postLockUntil, 1)) };
   }
-  const prev = addDays_(X, -1);
-  const hb = homeBoardId_(prev, m.uid);
-  if (!hb) return { ok: true };
-  const seen = myClicks_(prev, m.uid);
-  const missing = watchList_(prev, m.uid, hb).filter(v => !seen[v.videoId]).length;
-  if (!missing) return { ok: true };
-  if (canViewDate_(prev)) {
-    return { ok: false, code: 'GATE', missing: missing, prev: prev, msg: 'ดูคลิปเพื่อนในบอร์ดวันที่ ' + thaiDate_(prev) + ' ให้ครบก่อน (เหลือ ' + missing + ' คลิป) จึงจะลงลิงก์ของวันที่ ' + thaiDate_(X) + ' ได้' };
-  }
-  const lu = addDays_(prev, num_('lockDays'));
-  return { ok: false, code: 'LOCKED', lockUntil: lu, msg: 'ถูกล็อกการลงลิงก์ถึงวันที่ ' + thaiDate_(lu) + ' เพราะดูคลิปบอร์ดวันที่ ' + thaiDate_(prev) + ' ไม่ครบ' };
+  const d = pendingDate_(m, X);
+  if (!d) return { ok: true };
+  const left = workLeft_(m.uid, d);
+  return { ok: false, code: 'GATE', missing: left, prev: d, msg: 'ส่งหลักฐานคลิปในบอร์ดวันที่ ' + thaiDate_(d) + ' ให้ผ่านครบก่อน (เหลือ ' + left + ' คลิป) จึงจะลงลิงก์ของวันที่ ' + thaiDate_(X) + ' ได้' };
+}
+/** งานในบอร์ด = คลิป Supporter ของบอร์ดนั้น + คลิปเพื่อน (ไม่รวมคลิปตัวเอง) */
+function workList_(date, uid, homeId) {
+  if (!homeId) return [];
+  const hb = boardById_(date, homeId); if (!hb) return [];
+  return adminFor_(date, hb.groupId).concat(watchList_(date, uid, homeId));
+}
+function proofOk_(s) { return s === 'auto' || s === 'approved'; }
+/** สถานะหลักฐานของสมาชิก สำหรับคลิปของบอร์ดวันที่ date (รวมที่ส่งย้อนหลังจนถึงวันนี้) */
+function proofsFor_(uid, date) {
+  const t = today_(); const from = addDays_(date, -1);
+  if (from >= addDays_(t, -1)) return myProofs_(uid);
+  const k = 'prfd:' + uid + ':' + date; const c = cache_().get(k);
+  if (c) { try { return JSON.parse(c); } catch (e) { /* อ่านใหม่ */ } }
+  const m = {}; rowsBetween_('Proofs', from, t).forEach(p => { if (p.uid === uid) m[p.videoId] = p.status; });
+  cache_().put(k, JSON.stringify(m), 120);
+  return m;
+}
+/** จำนวนคลิปที่ยังไม่มีหลักฐานผ่าน ในบอร์ดของสมาชิกวันที่ date */
+function workLeft_(uid, date) {
+  const hid = homeBoardId_(date, uid); if (!hid) return 0;
+  const pr = proofsFor_(uid, date);
+  return workList_(date, uid, hid).filter(v => !proofOk_(pr[v.videoId])).length;
+}
+/** วันที่ของบอร์ดล่าสุด (ก่อนวันที่ X) ที่สมาชิกยังส่งงานไม่ครบ — ไม่มีคืน '' */
+function pendingDate_(m, X) {
+  let d = m.lastBoardDate || '';
+  if (!d) { const p = addDays_(X, -1); if (homeBoardId_(p, m.uid)) d = p; } // สมาชิกที่ยังไม่มีค่านี้
+  if (!d || d >= X) return '';
+  if (d < addDays_(today_(), -55)) return ''; // ข้อมูลเก่ากว่านี้ถูกย้ายไป archive แล้ว
+  if (m.gateWaive && m.gateWaive >= X) return '';
+  return workLeft_(m.uid, d) > 0 ? d : '';
 }
 
 /* ---------- URL ---------- */
@@ -535,7 +569,7 @@ function matchName_(given, expected) {
 /** คลิกของบอร์ดวันที่ date (คลิกได้ตั้งแต่เย็นวันก่อนหน้า) */
 function dayClicks_(date) {
   const k = 'clk:' + date;
-  if (!MEMO[k]) MEMO[k] = rowsBetween_('Clicks', addDays_(date, -1), date).filter(c => vDate_(c) === date);
+  if (!MEMO[k]) MEMO[k] = rowsBetween_('Clicks', addDays_(date, -1), date < today_() ? today_() : date).filter(c => vDate_(c) === date);
   return MEMO[k];
 }
 function myClicks_(date, uid) {
@@ -610,14 +644,16 @@ function computeDay_(date, nocache) {
   });
   const clickCount = {}; clicks.forEach(c => { clickCount[c.uid] = (clickCount[c.uid] || 0) + 1; });
 
+  const proofBy = {}; rowsBetween_('Proofs', prev, date > today_() ? date : today_()).forEach(p => { (proofBy[p.uid] = proofBy[p.uid] || {})[p.videoId] = p.status; });
   const mem = [];
   members_().filter(m => m.role === 'member' && m.status === 'active' && m.approvedAt && m.approvedAt.slice(0, 10) <= date)
     .forEach(m => {
       const hb = home[m.uid] || '';
-      const watch = hb ? (boardLive[hb] || []).filter(v => v.uid !== m.uid) : [];
-      const seen = byUser[m.uid] || {};
+      const hbo = hb ? boards.find(x => x.boardId === hb) : null;
+      const watch = hb ? live.filter(v => v.isAdmin === '1' && hbo && (v.groupId === '*' || v.groupId === hbo.groupId)).concat((boardLive[hb] || []).filter(v => v.uid !== m.uid)) : [];
+      const okp = proofBy[m.uid] || {};
       let viewed = 0; const miss = [];
-      watch.forEach(v => { if (seen[v.videoId]) viewed++; else miss.push(v.videoId); });
+      watch.forEach(v => { if (proofOk_(okp[v.videoId])) viewed++; else miss.push(v.videoId); });
       const t = watch.length;
       let st;
       if (hb) st = viewed >= t ? STATUS.PASS : (viewed === 0 ? STATUS.NOHELP : STATUS.UNDER);
@@ -662,6 +698,7 @@ function doGet() {
 }
 function doPost(e) {
   MEMO = {}; HELD = false;
+  try { autoMigrate_(); } catch (mx) { console.error('autoMigrate', mx && mx.stack); }
   let out;
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
@@ -722,22 +759,24 @@ const HANDLERS = {
       if (m) {
         if (m.status === 'suspended') err_('บัญชีถูกระงับ ติดต่อแอดมิน');
         m.failCount = '0'; m.lockUntil = ''; saveMember_(m);
+        let joinMsg = '';
+        if (code && m.role === 'member') { const g0 = readAll_('Groups').find(x => x.inviteCode === code && x.status === 'active'); if (g0) joinMsg = joinBoard_(m, g0).msg; }
         const token = createSession_(m.uid);
         if (m.status === 'active' && m.role === 'member') recordVisit_(m);
-        return { token: token, me: publicMember_(m), created: false };
+        return { token: token, me: publicMember_(m), created: false, joinMsg: joinMsg };
       }
-      if (!code) err_('บัญชี LINE นี้ยังไม่ได้สมัคร กดลิงก์สมัครของกลุ่มที่แอดมินส่งให้', 'NEED_INVITE');
+      if (!code) err_('บัญชี LINE นี้ยังไม่ได้สมัคร กดลิงก์บอร์ดที่แอดมินส่งให้', 'NEED_INVITE');
       const g = readAll_('Groups').find(x => x.inviteCode === code && x.status === 'active');
-      if (!g) err_('โค้ดเชิญไม่ถูกต้องหรือหมดอายุ');
+      if (!g) err_('ลิงก์บอร์ดไม่ถูกต้องหรือปิดแล้ว');
       const all = members_();
       let base = 'line_' + info.sub.slice(-8).toLowerCase().replace(/[^a-z0-9]/g, '0'); let username = base; let k = 1;
       while (all.some(x => x.username === username)) { username = base.slice(0, 17) + '_' + (k++); }
       const display = String(info.name || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40) || username;
       m = {
-        uid: nextUid_(), memberId: nextMemberId_(g.groupId), username: username, displayName: display,
-        passHash: '', salt: newSalt_(), role: 'member', status: 'pending', groupId: g.groupId,
+        uid: nextUid_(), memberId: nextMemberId_(), username: username, displayName: display,
+        passHash: '', salt: newSalt_(), role: 'member', status: 'active', groupId: g.groupId,
         requestedGroupId: '', pendingGroupId: '', pendingFrom: '', mustChange: '', failCount: '0', lockUntil: '',
-        createdAt: ts_(), approvedAt: '', idHistory: '', notice: '', signupGroupId: g.groupId, lineUserId: info.sub,
+        createdAt: ts_(), approvedAt: ts_(), idHistory: '', notice: '', signupGroupId: g.groupId, lineUserId: info.sub,
       };
       appendRows_('Members', [m]);
       const token = createSession_(m.uid);
@@ -760,8 +799,22 @@ const HANDLERS = {
   inviteInfo: (_, b) => {
     const code = String(b.code || '').toUpperCase().trim();
     const g = groups_().find(x => x.inviteCode === code && x.status === 'active');
-    if (!g) err_('โค้ดเชิญไม่ถูกต้องหรือหมดอายุ');
+    if (!g) err_('ลิงก์บอร์ดไม่ถูกต้องหรือปิดแล้ว');
     return { groupId: g.groupId, groupName: g.name };
+  },
+
+  /** สมาชิกที่มีบัญชีแล้วกดลิงก์บอร์ด → ย้ายไปบอร์ดนั้น (วันละ 1 บอร์ด) */
+  joinBoard: (me, b) => {
+    if (me.role !== 'member') err_('บัญชีแอดมินไม่ต้องเข้าบอร์ด');
+    const code = String(b.code || '').toUpperCase().trim();
+    return withLock_(() => {
+      const g = readAll_('Groups').find(x => x.inviteCode === code && x.status === 'active');
+      if (!g) err_('ลิงก์บอร์ดไม่ถูกต้องหรือปิดแล้ว');
+      const m = memberByUid_(me.uid, true);
+      const r = joinBoard_(m, g);
+      if (!r.ok) err_(r.msg, 'BOARD_TAKEN');
+      return { me: publicMember_(m), boardName: g.name, msg: r.msg };
+    });
   },
 
   register: (_, b) => {
@@ -773,14 +826,14 @@ const HANDLERS = {
     if (pw.length < 8) err_('รหัสผ่านต้องมีอย่างน้อย 8 ตัว');
     return withLock_(() => {
       const g = readAll_('Groups').find(x => x.inviteCode === code && x.status === 'active');
-      if (!g) err_('โค้ดเชิญไม่ถูกต้องหรือหมดอายุ');
+      if (!g) err_('ลิงก์บอร์ดไม่ถูกต้องหรือปิดแล้ว');
       if (members_().some(m => m.username === username && m.status !== 'rejected')) err_('ชื่อผู้ใช้นี้มีคนใช้แล้ว');
       const salt = newSalt_();
       const m = {
-        uid: nextUid_(), memberId: nextMemberId_(g.groupId), username: username, displayName: display,
-        passHash: hashPw_(pw, salt), salt: salt, role: 'member', status: 'pending', groupId: g.groupId,
+        uid: nextUid_(), memberId: nextMemberId_(), username: username, displayName: display,
+        passHash: hashPw_(pw, salt), salt: salt, role: 'member', status: 'active', groupId: g.groupId,
         requestedGroupId: '', pendingGroupId: '', pendingFrom: '', mustChange: '', failCount: '0', lockUntil: '',
-        createdAt: ts_(), approvedAt: '', idHistory: '', notice: '', signupGroupId: g.groupId,
+        createdAt: ts_(), approvedAt: ts_(), idHistory: '', notice: '', signupGroupId: g.groupId,
       };
       appendRows_('Members', [m]);
       const token = createSession_(m.uid);
@@ -859,37 +912,39 @@ const HANDLERS = {
     ensureBoards_(X);
     if (me.role === 'member') recordVisit_(me);
     const m = me; // มาจาก cache ที่ล้างทุกครั้งที่บันทึกสมาชิก
-    const proofs = myProofs_(me.uid);
+    const pend = pendingDate_(m, X); // บอร์ดที่ยังส่งงานไม่ครบ (เปิดให้ทำต่อ)
     const view = d => {
+      const proofs = proofsFor_(me.uid, d);
       const hid = homeBoardId_(d, me.uid); if (!hid) return null;
       const hb = boardById_(d, hid); if (!hb) return null;
       const myc = myClicks_(d, me.uid); const myt = myTimes_(d, me.uid);
       const peers = watchList_(d, me.uid, hid);
       const adm = adminFor_(d, hb.groupId);
       const clip = v => ({ videoId: v.videoId, memberId: v.isAdmin === '1' ? 'Supporter' : v.memberId, productName: v.productName, platform: v.platform, isAdmin: v.isAdmin === '1', clicks: myc[v.videoId] || 0, lastAt: myt[v.videoId] || '', proof: proofs[v.videoId] || '', date: d });
-      const viewed = peers.filter(v => myc[v.videoId]).length;
+      const work = adm.concat(peers);
+      const viewed = work.filter(v => proofOk_(proofs[v.videoId])).length; // จำนวนคลิปที่ส่งหลักฐานผ่านแล้ว
       return {
-        date: d, dateThai: thaiDate_(d), isToday: d === today, boardId: hid, name: boardName_(hb.boardNo, d), groupName: groupName_(hb.groupId),
-        canView: canViewBoard_(hb), viewUntil: d === today ? hb.viewUntil : '23:59',
+        date: d, dateThai: thaiDate_(d), isToday: d === today, boardId: hid, name: bName_(hb), groupName: groupName_(hb.groupId),
+        canView: canViewBoard_(hb) || d === pend, catchUp: !!pend && d === pend && d < today, viewUntil: d === today ? hb.viewUntil : '23:59',
         clips: adm.map(clip).concat(peers.map(clip)),
-        progress: { viewed: viewed, target: peers.length, missing: peers.length - viewed },
+        progress: { viewed: viewed, target: work.length, missing: work.length - viewed },
         members: boardMembers_(dayVideos_(d), hid), cap: memberCap_(hb),
       };
     };
-    const boards = [view(today), hm_() >= cutoff_() ? view(tmr) : null].filter(Boolean);
+    const boards = [pend && pend < today ? view(pend) : null, view(today), hm_() >= cutoff_() ? view(tmr) : null].filter(Boolean);
     const mine = myVideos_(X, me.uid);
     const g = gate_(m, X);
     const maxPosts = num_('maxPostsPerDay');
     const vidsX = dayVideos_(X);
     let target = null;
-    if (mine.length) { const hb = boardById_(X, mine[0].boardId); if (hb) target = { name: boardName_(hb.boardNo, X), free: null }; }
-    else { const ob = pickBoard_(X, me.groupId, vidsX, true); if (ob) target = { name: boardName_(ob.boardNo, X), free: ob._free }; }
+    if (mine.length) { const hb = boardById_(X, mine[0].boardId); if (hb) target = { name: bName_(hb), free: null }; }
+    else { const ob = pickBoard_(X, me.groupId, vidsX, true); if (ob) target = { name: bName_(ob), free: ob._free }; }
     const first = groupBoards_(X, me.groupId)[0];
     const posts = [today, tmr].map(d => myVideos_(d, me.uid).map(v => {
       const b = boardById_(d, v.boardId);
       return {
         videoId: v.videoId, date: d, dateThai: thaiDate_(d), url: v.url, productName: v.productName, platform: v.platform,
-        boardName: b ? boardName_(b.boardNo, d) : '', status: v.status,
+        boardName: b ? bName_(b) : '', status: v.status,
         canEdit: canPostBoard_(b), canEditUrl: canPostBoard_(b) && !cache_().get('hc:' + v.videoId), // editClip ตรวจซ้ำจากชีต
       };
     })).reduce((a, b) => a.concat(b), []);
@@ -901,9 +956,10 @@ const HANDLERS = {
         canPost: g.ok && mine.length < maxPosts && !!target && !!first && first.closed !== '1',
       },
       boards: boards, myPosts: posts,
-      groupBoards: groupBoards_(boards.length ? boards[0].date : X, me.groupId).map(b => {
+      myBoard: groupName_(me.groupId),
+      groupBoards: boardsOf_(X).slice().sort((a, c) => a.groupId.localeCompare(c.groupId)).map(b => {
         const vd = dayVideos_(b.date);
-        return { name: boardName_(b.boardNo, b.date), members: boardMembers_(vd, b.boardId), cap: memberCap_(b) };
+        return { name: bName_(b), members: boardMembers_(vd, b.boardId), cap: memberCap_(b) };
       }),
       groups: groups_().filter(g => g.status === 'active' && g.groupId !== me.groupId).map(g => ({ groupId: g.groupId, name: g.name })),
       shortNameWarn: num_('shortNameWarn'),
@@ -949,7 +1005,7 @@ const HANDLERS = {
         if (!canPostBoard_(board)) err_('บอร์ดของคุณปิดรับลิงก์แล้ว');
       } else {
         board = pickBoard_(X, m.groupId, vids, false);
-        if (!board) err_('เปิดบอร์ดใหม่ไม่ได้ ติดต่อแอดมิน');
+        if (!board) err_(groupName_(m.groupId) + ' เต็มแล้ว ขอลิงก์บอร์ดอื่นจากแอดมิน');
       }
       const v = {
         date: today_(), videoId: rid_('V'), boardId: board.boardId, groupId: board.groupId, uid: me.uid, memberId: m.memberId,
@@ -958,8 +1014,9 @@ const HANDLERS = {
       };
       appendRows_('Videos', [v]);
       videosAdded_(X, vids, v);
+      if (m.lastBoardDate !== X) { const mm = memberByUid_(me.uid, true); mm.lastBoardDate = X; saveMember_(mm); }
       const warn = normName_(name).length < num_('shortNameWarn') ? 'ชื่อสินค้าสั้นผิดปกติ อาจพิมพ์เอง ควรคัดลอกจากตะกร้า Shopee' : '';
-      return { videoId: v.videoId, date: X, dateThai: thaiDate_(X), boardName: boardName_(board.boardNo, X), groupName: groupName_(board.groupId), slot: v.slot, warning: warn };
+      return { videoId: v.videoId, date: X, dateThai: thaiDate_(X), boardName: bName_(board), groupName: groupName_(board.groupId), slot: v.slot, warning: warn };
     });
   },
 
@@ -1005,7 +1062,7 @@ const HANDLERS = {
     if (v.uid === me.uid) err_('นี่คือคลิปของคุณเอง');
     const hb = boardById_(D, homeId);
     if (v.boardId !== homeId && !(v.isAdmin === '1' && hb && (v.groupId === '*' || v.groupId === hb.groupId))) err_('ดูได้เฉพาะคลิปในบอร์ดของคุณ');
-    if (!canViewBoard_(hb)) err_('หมดเวลาดูคลิปของบอร์ดนี้แล้ว');
+    if (!canViewBoard_(hb) && pendingDate_(me, postDate_()) !== D) err_('หมดเวลาดูคลิปของบอร์ดนี้แล้ว');
     appendRows_('Clicks', [{ date: today, ts: ts_(), videoId: v.videoId, uid: me.uid, viewerGroupId: me.groupId, boardId: homeId, channel: channel, boardDate: D }]);
     const k = 'myc:' + D + ':' + me.uid;
     const map = myClicks_(D, me.uid); map[v.videoId] = (map[v.videoId] || 0) + 1;
@@ -1021,19 +1078,21 @@ const HANDLERS = {
     if (text.length < 3) err_('วางชื่อสินค้าที่คัดลอกจากตะกร้า');
     if (text.length > 400) err_('ข้อความยาวเกินไป');
     let v = null, D = null;
-    [today, addDays_(today, 1)].forEach(d => { if (!v) { v = dayVideos_(d).find(x => x.videoId === id) || null; if (v) D = d; } });
+    const dts = [today, addDays_(today, 1)]; if (isYmd_(b.date) && b.date < today) dts.unshift(b.date);
+    dts.forEach(d => { if (!v) { v = dayVideos_(d).find(x => x.videoId === id) || null; if (v) D = d; } });
     if (!v || v.status !== 'active') err_('ไม่พบคลิป');
+    if (D < today && pendingDate_(me, postDate_()) !== D) err_('หมดเวลาส่งหลักฐานของบอร์ดนี้แล้ว');
     const homeId = homeBoardId_(D, me.uid); const hb = homeId ? boardById_(D, homeId) : null;
     if (!hb || v.uid === me.uid || (v.boardId !== homeId && !(v.isAdmin === '1' && (v.groupId === '*' || v.groupId === hb.groupId)))) err_('ส่งหลักฐานได้เฉพาะคลิปในบอร์ดของคุณ');
     if (!myClicks_(D, me.uid)[id]) err_('กดดูคลิปก่อนส่งหลักฐาน');
     return withLock_(() => {
-      const ex = rowsBetween_('Proofs', addDays_(today, -1), today).find(p => p.uid === me.uid && p.videoId === id && p.status !== 'rejected');
+      const ex = rowsBetween_('Proofs', addDays_(D < today ? D : today, -1), today).find(p => p.uid === me.uid && p.videoId === id && p.status !== 'rejected');
       if (ex) err_('ส่งหลักฐานคลิปนี้แล้ว (' + proofLabel_(ex.status) + ')');
       const r = matchName_(text, v.productName);
       const st = r.ok ? 'auto' : 'pending';
       appendRows_('Proofs', [{ date: today, proofId: rid_('P'), videoId: id, uid: me.uid, text: text, score: r.score.toFixed(3), status: st, ts: ts_(), decidedBy: '', decidedAt: '' }]);
-      cache_().remove('prf:' + me.uid);
-      return { status: st, label: proofLabel_(st) };
+      cache_().remove('prf:' + me.uid); cache_().remove('prfd:' + me.uid + ':' + D);
+      return { status: st, label: proofLabel_(st), date: D, left: workLeft_(me.uid, D) };
     });
   },
 
@@ -1085,7 +1144,7 @@ const HANDLERS = {
     return {
       date: date, dateThai: thaiDate_(date), postDate: postDate_(),
       boards: bs.map(bd => ({
-        boardId: bd.boardId, groupId: bd.groupId, groupName: groupName_(bd.groupId), name: boardName_(bd.boardNo, date),
+        boardId: bd.boardId, groupId: bd.groupId, groupName: groupName_(bd.groupId), name: bName_(bd),
         viewUntil: bd.viewUntil, maxClips: bd.maxClips, closed: bd.closed === '1', cap: memberCap_(bd),
         members: day.members.filter(m => m.boardId === bd.boardId).length,
         clips: day.videos.filter(v => v.boardId === bd.boardId && v.status !== 'deleted').map(slimVideo_),
@@ -1211,11 +1270,7 @@ const HANDLERS = {
     if (b.approve) {
       const gid = String(b.groupId || m.groupId);
       if (!group_(gid)) err_('ไม่พบกลุ่ม');
-      if (gid !== m.groupId) {
-        m.idHistory = (m.idHistory ? m.idHistory + ',' : '') + m.memberId;
-        m.memberId = nextMemberId_(gid); m.groupId = gid;
-        m.notice = 'แอดมินจัดให้อยู่ ' + groupName_(gid) + ' รหัสประจำตัวใหม่ของคุณคือ ' + m.memberId;
-      }
+      m.groupId = gid;
       m.status = 'active'; m.approvedAt = ts_();
     } else {
       m.status = 'rejected';
@@ -1286,11 +1341,10 @@ const HANDLERS = {
     if (!group_(gid)) err_('ไม่พบกลุ่ม');
     if (gid === m.groupId) err_('สมาชิกอยู่กลุ่มนี้อยู่แล้ว');
     const old = m.memberId; const oldGroup = m.groupId;
-    m.groupId = gid; m.memberId = nextMemberId_(gid);
-    if (old) m.idHistory = (m.idHistory ? m.idHistory + ',' : '') + old;
+    m.groupId = gid; // ระบบบอร์ด: ย้ายบอร์ดแล้วรหัสประจำตัวไม่เปลี่ยน
     m.pendingGroupId = ''; m.pendingFrom = ''; m.requestedGroupId = '';
     const X = postDate_(); const hb = homeBoardId_(X, m.uid);
-    m.notice = 'คุณถูกย้ายไป ' + groupName_(gid) + ' แล้ว รหัสประจำตัวใหม่: ' + m.memberId + (old ? ' (รหัสเดิม ' + old + ' ใช้ไม่ได้แล้ว)' : '') +
+    m.notice = 'คุณถูกย้ายไป ' + groupName_(gid) + ' แล้ว' +
       (hb ? ' ลิงก์ที่ลงไว้แล้วยังอยู่บอร์ดเดิม ลิงก์ถัดไปของวันที่ ' + thaiDate_(X) + ' จะอยู่บอร์ดเดิมด้วย' : '');
     saveMember_(m); revokeSessionsCacheOnly_(m.uid);
     logBoard_(me.memberId, 'moveMember', { uid: m.uid, from: oldGroup, to: gid, oldId: old, newId: m.memberId });
@@ -1338,7 +1392,7 @@ const HANDLERS = {
     const gs = readAll_('Groups');
     const n = gs.reduce((mx, g) => Math.max(mx, Number(g.groupId)), 0) + 1;
     if (n > 99) err_('สร้างกลุ่มได้สูงสุด 99 กลุ่ม');
-    const g = { groupId: pad_(n, 2), name: name || ('กลุ่ม ' + n), inviteCode: inviteCode_(), status: 'active', nextSeq: '1', createdAt: ts_() };
+    const g = { groupId: pad_(n, 2), name: name || ('บอร์ด ' + n), inviteCode: inviteCode_(), status: 'active', nextSeq: '1', createdAt: ts_() };
     appendRows_('Groups', [g]); forgetGroups_();
     logBoard_(me.memberId, 'createGroup', g.groupId);
     return { group: g };
@@ -1457,7 +1511,7 @@ function slimVideo_(v) {
 function boardLabel_(day, boardId) {
   if (boardId === '*') return 'ทุกบอร์ด';
   const b = day.boards.find(x => x.boardId === boardId);
-  return b ? groupName_(b.groupId) + ' · ' + boardName_(b.boardNo, b.date) : boardId;
+  return b ? bName_(b) : boardId;
 }
 function publicSettings_(all) {
   const s = settings_(); const keys = ['postUntil', 'viewUntil', 'maxMembers', 'adminClipsPerDay', 'maxPostsPerDay', 'lockDays', 'siteUrl'];
@@ -1469,6 +1523,8 @@ function publicSettings_(all) {
 /* งานรายวัน                                                            */
 /* ------------------------------------------------------------------ */
 function dailyJob() {
+  MEMO = {}; HELD = false;
+  try { autoMigrate_(); } catch (mx) { console.error('autoMigrate', mx && mx.stack); }
   MEMO = {};
   const lock = LockService.getScriptLock(); lock.waitLock(60000); HELD = true;
   const log = [];
@@ -1482,13 +1538,8 @@ function dailyJob() {
       const day = computeDay_(d, true);
       const rows = day.members.map(m => ({ date: d, uid: m.uid, memberId: m.memberId, groupId: m.groupId, boardId: m.boardId, posts: String(m.posts), viewed: String(m.viewed), target: String(m.target), status: m.status, clicksMade: String(m.clicksMade), computedAt: ts_() }));
       appendRows_('DailyStats', rows);
-      // ดูคลิปเพื่อนไม่ครบ → ล็อกการลงลิงก์ lockDays วัน
-      let nlock = 0; const lu = addDays_(d, num_('lockDays'));
-      day.members.filter(x => x.status === STATUS.UNDER || x.status === STATUS.NOHELP).forEach(x => {
-        const m = memberByUid_(x.uid, true);
-        if (!m || (m.gateWaive && m.gateWaive >= addDays_(d, 1)) || num_('lockDays') <= 0) return;
-        if (!m.postLockUntil || m.postLockUntil < lu) { m.postLockUntil = lu; saveMember_(m); nlock++; }
-      });
+      // ระบบบอร์ด: ไม่ล็อกเป็นวันแล้ว — gate_ บังคับให้ส่งหลักฐานบอร์ดที่ค้างให้ครบก่อนลงลิงก์ใหม่
+      const nlock = 0;
       setSetting_('lastStatsDate', d);
       log.push('stats ' + d + ': ' + rows.length + ' locked ' + nlock);
     }
@@ -1522,9 +1573,7 @@ function applyMoves_(today) {
     const m = memberByUid_(m0.uid, true);
     const old = m.memberId;
     m.groupId = m.pendingGroupId;
-    m.memberId = nextMemberId_(m.groupId);
-    m.idHistory = (m.idHistory ? m.idHistory + ',' : '') + old;
-    m.notice = 'คุณถูกย้ายไป ' + groupName_(m.groupId) + ' ตั้งแต่ ' + thaiDate_(today) + ' รหัสประจำตัวใหม่: ' + m.memberId + ' (รหัสเดิม ' + old + ' ใช้ไม่ได้แล้ว)';
+    m.notice = 'คุณถูกย้ายไป ' + groupName_(m.groupId) + ' ตั้งแต่ ' + thaiDate_(today) + (old ? '' : '');
     m.pendingGroupId = ''; m.pendingFrom = ''; m.requestedGroupId = '';
     saveMember_(m); n++;
   });
@@ -1637,7 +1686,7 @@ function setup() {
     appendRows_('Settings', add);
     cache_().remove('settings'); delete MEMO.settings;
     if (!readAll_('Groups').length) {
-      const gs = []; for (let i = 1; i <= 8; i++) gs.push({ groupId: pad_(i, 2), name: 'กลุ่ม ' + i, inviteCode: inviteCode_(), status: 'active', nextSeq: '1', createdAt: ts_() });
+      const gs = []; for (let i = 1; i <= 8; i++) gs.push({ groupId: pad_(i, 2), name: 'บอร์ด ' + i, inviteCode: inviteCode_(), status: 'active', nextSeq: '1', createdAt: ts_() });
       appendRows_('Groups', gs); report.push('สร้าง 8 กลุ่ม');
     }
     forgetGroups_();
@@ -1657,6 +1706,50 @@ function setup() {
   console.log(msg.join('\n'));
   return msg;
 }
+
+/* ------------------------------------------------------------------ */
+/* อัปเกรดชีตเป็นระบบบอร์ดอัตโนมัติ (ไม่ต้องรันเอง)                      */
+/* ------------------------------------------------------------------ */
+const MIGRATION = '4.0';
+/** ทำครั้งเดียว: เพิ่มคอลัมน์ lastBoardDate, เปลี่ยนชื่อ "กลุ่ม N" เป็น "บอร์ด N", เปิดใช้บัญชีที่รออนุมัติ */
+function autoMigrate_() {
+  if (cache_().get('mig') === MIGRATION) return;
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('migration') === MIGRATION) { cache_().put('mig', MIGRATION, 21600); return; }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return; // มีคนอื่นกำลังทำอยู่ ครั้งหน้าค่อยทำ
+  HELD = true;
+  try {
+    if (props.getProperty('migration') === MIGRATION) return;
+    MEMO = { ss: MEMO.ss };
+    const log = [];
+    // 1) คอลัมน์ใหม่ต่อท้ายชีต Members
+    const sh = sheet_('Members'); const want = cols_('Members');
+    const have = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0].map(String).filter(x => x !== '');
+    if (have.length < want.length) {
+      if (sh.getMaxColumns() < want.length) sh.insertColumnsAfter(sh.getMaxColumns(), want.length - sh.getMaxColumns());
+      sh.getRange(1, have.length + 1, 1, want.length - have.length).setValues([want.slice(have.length)]);
+      sh.getRange(1, have.length + 1, sh.getMaxRows(), want.length - have.length).setNumberFormat('@');
+      log.push('เพิ่มคอลัมน์ ' + want.slice(have.length).join(','));
+    }
+    // 2) ชื่อบอร์ด
+    readAll_('Groups').slice().forEach(g => {
+      const mm = String(g.name).match(/^กลุ่ม\s*(\d+)$/);
+      if (mm) { g.name = 'บอร์ด ' + Number(mm[1]); updateObj_('Groups', g); log.push(g.groupId + '=' + g.name); }
+    });
+    forgetGroups_();
+    // 3) ระบบใหม่สมัครแล้วใช้ได้ทันที → เปิดใช้บัญชีที่ค้างรออนุมัติ
+    members_().filter(m => m.status === 'pending').map(m => m.uid).forEach(uid => {
+      const m = memberByUid_(uid, true); m.status = 'active'; if (!m.approvedAt) m.approvedAt = ts_(); saveMember_(m);
+      log.push('เปิดใช้ ' + m.memberId);
+    });
+    props.setProperty('migration', MIGRATION);
+    cache_().put('mig', MIGRATION, 21600);
+    console.log('อัปเกรดเป็นระบบบอร์ด ' + MIGRATION + ': ' + (log.join(' | ') || 'ไม่มีอะไรต้องเปลี่ยน'));
+  } finally { HELD = false; lock.releaseLock(); MEMO = { ss: MEMO.ss }; }
+}
+/** (ไม่จำเป็นต้องรัน) สั่งอัปเกรดชีตทันทีจากหน้า editor */
+function migrateToBoards() { MEMO = {}; HELD = false; cache_().remove('mig'); autoMigrate_(); return 'ok'; }
 
 function installTriggers() {
   ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'dailyJob') ScriptApp.deleteTrigger(t); });
